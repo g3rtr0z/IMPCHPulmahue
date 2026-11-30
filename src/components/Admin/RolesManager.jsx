@@ -8,6 +8,24 @@ import {
 } from "firebase/firestore";
 import { db } from "../../firebase";
 import { Plus, Edit2, Trash2, Check, X, Shield, Lock } from "lucide-react";
+import { permissionLabels, CHOIR_DEFAULT_PERMISSIONS } from "../../hooks/useRoleInfo";
+
+const INITIAL_PERMISSIONS_STATE = {
+  dashboard: false,
+  viewMembers: false,
+  createEvents: false,
+  peticiones: false,
+  redes: false,
+  horarios: false,
+  calendario: false,
+  coroDashboard: false,
+  coroCoristas: false,
+  coroAsistencia: false,
+  coroProgramacion: false,
+  coroHistorial: false,
+  editUsers: false,
+  manageSystem: false,
+};
 
 export default function RolesManager() {
   const [roles, setRoles] = useState([]);
@@ -16,17 +34,7 @@ export default function RolesManager() {
 
   // Form state
   const [roleName, setRoleName] = useState("");
-  const [permissions, setPermissions] = useState({
-    dashboard: false,
-    viewMembers: false,
-    createEvents: false,
-    peticiones: false,
-    redes: false,
-    horarios: false,
-    calendario: false,
-    editUsers: false,
-    manageSystem: false,
-  });
+  const [permissions, setPermissions] = useState(INITIAL_PERMISSIONS_STATE);
   const [editingRoleId, setEditingRoleId] = useState(null);
 
   const fetchRoles = async () => {
@@ -38,7 +46,7 @@ export default function RolesManager() {
         rolesList.push({ id: doc.id, ...doc.data() });
       });
 
-      // Always ensure the 4 system roles exist, adding only the ones missing
+      // Always ensure the system roles exist, adding only the ones missing
       const systemRoles = [
         {
           id: "admin",
@@ -54,6 +62,11 @@ export default function RolesManager() {
           id: "comunicaciones",
           nombre: "Comunicaciones",
           permisos: ["createEvents", "redes"],
+        },
+        {
+          id: "jefe_coro_instrumental",
+          nombre: "Jefe de Coro Instrumental",
+          permisos: CHOIR_DEFAULT_PERMISSIONS,
         },
         { id: "user", nombre: "Usuario Base", permisos: [] },
       ];
@@ -125,15 +138,7 @@ export default function RolesManager() {
 
   const resetForm = () => {
     setRoleName("");
-    setPermissions({
-      viewMembers: false,
-      createEvents: false,
-      peticiones: false,
-      redes: false,
-      calendario: false,
-      editUsers: false,
-      manageSystem: false,
-    });
+    setPermissions(INITIAL_PERMISSIONS_STATE);
     setEditingRoleId(null);
   };
 
@@ -142,17 +147,11 @@ export default function RolesManager() {
     setEditingRoleId(role.id);
 
     const rolePerms = role.permisos || [];
-    setPermissions({
-      dashboard: rolePerms.includes("dashboard"),
-      viewMembers: rolePerms.includes("viewMembers"),
-      createEvents: rolePerms.includes("createEvents"),
-      peticiones: rolePerms.includes("peticiones"),
-      redes: rolePerms.includes("redes"),
-      horarios: rolePerms.includes("horarios"),
-      calendario: rolePerms.includes("calendario"),
-      editUsers: rolePerms.includes("editUsers"),
-      manageSystem: rolePerms.includes("manageSystem"),
+    const nextPerms = {};
+    Object.keys(INITIAL_PERMISSIONS_STATE).forEach((key) => {
+      nextPerms[key] = rolePerms.includes(key);
     });
+    setPermissions(nextPerms);
     setShowModal(true);
   };
 
@@ -232,21 +231,7 @@ export default function RolesManager() {
                       >
                         <Check className="w-4 h-4 text-emerald-500 shrink-0" />
                         <span className="truncate">
-                          {perm === "viewMembers"
-                            ? "Ver Miembros"
-                            : perm === "createEvents"
-                              ? "Gestionar Noticias"
-                              : perm === "peticiones"
-                                ? "Gestionar Solicitudes"
-                                : perm === "redes"
-                                  ? "Gestionar Redes Sociales"
-                                  : perm === "calendario"
-                                    ? "Gestionar Calendario"
-                                    : perm === "editUsers"
-                                      ? "Editar Usuarios"
-                                      : perm === "manageSystem"
-                                        ? "Gestionar Roles y Permisos"
-                                        : perm}
+                          {permissionLabels[perm] || perm}
                         </span>
                       </li>
                     ))
@@ -411,6 +396,31 @@ export default function RolesManager() {
                       Administrar Calendario Ministerial
                     </span>
                   </label>
+                  <div className="pt-2 border-t border-slate-200/80">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      Módulo Coro Instrumental
+                    </p>
+                    <div className="space-y-2.5">
+                      {CHOIR_DEFAULT_PERMISSIONS.map((permKey) => (
+                        <label key={permKey} className="flex items-center gap-3 cursor-pointer group">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(permissions[permKey])}
+                            onChange={(e) =>
+                              setPermissions({
+                                ...permissions,
+                                [permKey]: e.target.checked,
+                              })
+                            }
+                            className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
+                          />
+                          <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
+                            {permissionLabels[permKey]}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
                   <label className="flex items-center gap-3 cursor-pointer group">
                     <input
                       type="checkbox"

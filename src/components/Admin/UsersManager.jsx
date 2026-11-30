@@ -58,16 +58,20 @@ export default function UsersManager() {
       const rList = [];
       rolesSnap.forEach((doc) => rList.push({ id: doc.id, ...doc.data() }));
 
-      // Fallback default roles if empty
+      // Fallback default roles if empty, and always ensure jefe_coro_instrumental is selectable
+      const baseRoles = [
+        { id: "admin", nombre: "Administrador" },
+        { id: "pastor", nombre: "Pastor" },
+        { id: "comunicaciones", nombre: "Comunicaciones" },
+        { id: "jefe_coro_instrumental", nombre: "Jefe de Coro Instrumental" },
+        { id: "user", nombre: "Usuario Base" },
+      ];
       if (rList.length === 0) {
-        setRolesList([
-          { id: "admin", nombre: "Administrador" },
-          { id: "pastor", nombre: "Pastor" },
-          { id: "comunicaciones", nombre: "Comunicaciones" },
-          { id: "user", nombre: "Usuario Base" },
-        ]);
+        setRolesList(baseRoles);
       } else {
-        setRolesList(rList);
+        const existingIds = new Set(rList.map((r) => r.id));
+        const merged = [...rList, ...baseRoles.filter((b) => !existingIds.has(b.id))];
+        setRolesList(merged);
       }
     } catch (err) {
       console.error("Error fetching data:", err);
@@ -170,6 +174,7 @@ export default function UsersManager() {
     admin: "bg-red-50 text-red-700 ring-red-600/20",
     pastor: "bg-blue-50 text-blue-700 ring-blue-600/20",
     comunicaciones: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+    jefe_coro_instrumental: "bg-[#F1F5FA] text-[#1B2A47] ring-[#2A5FA0]/25",
     user: "bg-slate-50 text-slate-700 ring-slate-600/20",
   };
 

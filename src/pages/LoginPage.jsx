@@ -134,6 +134,8 @@ export default function Login() {
             window.location.href = "/pastor";
           } else if (role === "comunicaciones") {
             window.location.href = "/comunicaciones";
+          } else if (role === "jefe_coro_instrumental") {
+            window.location.href = "/coro";
           } else {
             window.location.href = "/";
           }

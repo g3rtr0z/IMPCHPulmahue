@@ -56,6 +56,7 @@ export default function Header() {
     if (userRole === 'admin') window.location.href = '/admin';
     else if (userRole === 'pastor') window.location.href = '/pastor';
     else if (userRole === 'comunicaciones') window.location.href = '/comunicaciones';
+    else if (userRole === 'jefe_coro_instrumental') window.location.href = '/coro';
     else logout().then(() => { window.location.href = '/'; });
   };
 

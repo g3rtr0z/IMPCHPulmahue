@@ -7,6 +7,7 @@ const ROLE_LABELS = {
   admin: "Administrador",
   pastor: "Pastor",
   comunicaciones: "Comunicaciones",
+  jefe_coro_instrumental: "Jefe de Coro Instrumental",
   user: "Usuario",
 };
 

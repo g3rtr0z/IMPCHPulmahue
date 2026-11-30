@@ -18,6 +18,7 @@ const AuthContext = createContext({
     isAdmin: false,
     isComms: false,
     isPastor: false,
+    isChoirLeader: false,
     loading: true
 });
 
@@ -83,6 +84,7 @@ export function AuthProvider({ children }) {
         isAdmin: userRole === 'admin',
         isComms: userRole === 'admin' || userRole === 'comunicaciones',
         isPastor: userRole === 'pastor' || userRole === 'admin',
+        isChoirLeader: userRole === 'jefe_coro_instrumental' || userRole === 'admin',
         loading
     };
 

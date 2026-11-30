@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return isSignedIn()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : null;
+    }
+
+    function isAdmin() {
+      return getUserRole() == 'admin';
+    }
+
+    function isChoirLeader() {
+      return getUserRole() == 'jefe_coro_instrumental' || isAdmin();
+    }
+
+    // Módulo exclusivo: Jefe de Coro Instrumental
+    match /coro_coristas/{coristaId} {
+      allow read, write: if isChoirLeader();
+    }
+
+    match /coro_ensayos/{ensayoId} {
+      allow read, write: if isChoirLeader();
+    }
+
+    match /coro_programaciones/{progId} {
+      allow read, write: if isChoirLeader();
+    }
+
+    // Lectura pública institucional (noticias, horarios y redes)
+    match /noticias/{noticiaId} {
+      allow read: if true;
+      allow write: if isAdmin() || getUserRole() == 'comunicaciones';
+    }
+
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() || getUserRole() == 'pastor' || getUserRole() == 'comunicaciones';
+    }
+
+    match /solicitudes_contacto/{solicitudId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin() || getUserRole() == 'pastor';
+    }
+
+    match /miembros/{miembroId} {
+      allow read, write: if isAdmin() || getUserRole() == 'pastor';
+    }
+
+    match /eventos_calendario/{eventoId} {
+      allow read, write: if isAdmin() || getUserRole() == 'pastor';
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /roles/{roleId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}
+

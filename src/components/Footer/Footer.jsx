@@ -71,7 +71,7 @@ export default function Footer() {
               <img
                 src="/logo-impch.png"
                 alt="Escudo Oficial IMPCH"
-                className="h-11 w-auto object-contain bg-white rounded-xl p-1"
+                className="h-11 w-auto object-contain"
               />
               <div>
                 <p className="font-bold text-lg text-white leading-tight">IMPCH Pulmahue</p>

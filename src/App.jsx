@@ -15,6 +15,7 @@ import ProtectedRoute from "./components/Auth/ProtectedRoute";
 import AdminDashboard from "./pages/AdminDashboardPage";
 import PastorDashboard from "./pages/PastorDashboardPage";
 import ComunicacionesDashboard from "./pages/ComunicacionesDashboardPage";
+import CoroDashboard from "./pages/CoroDashboardPage";
 
 function Home() {
   useSectionSnap();
@@ -35,7 +36,8 @@ function App() {
   const isDashboardRoute =
     location.pathname.startsWith("/admin") ||
     location.pathname.startsWith("/pastor") ||
-    location.pathname.startsWith("/comunicaciones");
+    location.pathname.startsWith("/comunicaciones") ||
+    location.pathname.startsWith("/coro");
 
   const isAuthRoute =
     location.pathname === "/login" ||
@@ -76,6 +78,14 @@ function App() {
               element={
                 <ProtectedRoute roleRequired="comunicaciones">
                   <ComunicacionesDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/coro"
+              element={
+                <ProtectedRoute roleRequired={["jefe_coro_instrumental", "admin"]}>
+                  <CoroDashboard />
                 </ProtectedRoute>
               }
             />

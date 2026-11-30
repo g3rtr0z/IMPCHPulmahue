@@ -7,7 +7,11 @@ import {
     Newspaper,
     Share2,
     UserCog,
-    ShieldCheck
+    ShieldCheck,
+    ClipboardCheck,
+    ListMusic,
+    BarChart3,
+    Music
 } from "lucide-react";
 
 export const ALL_ADMIN_NAVIGATION = [
@@ -18,6 +22,11 @@ export const ALL_ADMIN_NAVIGATION = [
     { name: "Calendario de Cultos", id: "calendario", icon: Calendar, perm: "calendario" },
     { name: "Gestión de Noticias", id: "createEvents", icon: Newspaper, perm: "createEvents" },
     { name: "Redes Sociales", id: "redes", icon: Share2, perm: "redes" },
+    { name: "Panel de Coro", id: "coroDashboard", icon: Music, perm: "coroDashboard" },
+    { name: "Mis Coristas", id: "coroCoristas", icon: Users, perm: "coroCoristas" },
+    { name: "Asistencia", id: "coroAsistencia", icon: ClipboardCheck, perm: "coroAsistencia" },
+    { name: "Programación de Cultos", id: "coroProgramacion", icon: ListMusic, perm: "coroProgramacion" },
+    { name: "Historial y Reportes", id: "coroHistorial", icon: BarChart3, perm: "coroHistorial" },
     { name: "Control de Usuarios", id: "editUsers", icon: UserCog, perm: "editUsers" },
     { name: "Roles y Permisos", id: "manageSystem", icon: ShieldCheck, perm: "manageSystem" },
 ];

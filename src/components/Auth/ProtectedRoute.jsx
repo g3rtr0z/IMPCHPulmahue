@@ -22,6 +22,7 @@ export default function ProtectedRoute({ children, roleRequired }) {
             if (userRole === 'admin') return <Navigate to="/admin" />;
             if (userRole === 'pastor') return <Navigate to="/pastor" />;
             if (userRole === 'comunicaciones') return <Navigate to="/comunicaciones" />;
+            if (userRole === 'jefe_coro_instrumental') return <Navigate to="/coro" />;
             return <Navigate to="/" />;
         }
     }

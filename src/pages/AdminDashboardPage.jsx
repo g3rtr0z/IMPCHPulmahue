@@ -9,6 +9,11 @@ import PrayerRequestsManager from "../components/Pastor/PrayerRequestsManager";
 import CalendarManager from "../components/Pastor/CalendarManager";
 import ScheduleManager from "../components/Pastor/ScheduleManager";
 import SocialMediaManager from "../components/Comunicaciones/SocialMediaManager";
+import CoroDashboardStats from "../components/Coro/CoroDashboardStats";
+import CoristasManager from "../components/Coro/CoristasManager";
+import AsistenciaManager from "../components/Coro/AsistenciaManager";
+import ProgramacionCultosManager from "../components/Coro/ProgramacionCultosManager";
+import HistorialReportesCoro from "../components/Coro/HistorialReportesCoro";
 import DashboardTopbar from "../components/Admin/Layout/DashboardTopbar";
 import { useAuth } from "../context/AuthContext";
 import { useRoleInfo } from "../hooks/useRoleInfo";
@@ -66,6 +71,16 @@ export default function AdminDashboard() {
         return <ScheduleManager />;
       case "calendario":
         return <CalendarManager />;
+      case "coroDashboard":
+        return <CoroDashboardStats onNavigate={setActiveTab} />;
+      case "coroCoristas":
+        return <CoristasManager />;
+      case "coroAsistencia":
+        return <AsistenciaManager />;
+      case "coroProgramacion":
+        return <ProgramacionCultosManager />;
+      case "coroHistorial":
+        return <HistorialReportesCoro />;
       default:
         return (
           <div className="flex flex-col items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center">
