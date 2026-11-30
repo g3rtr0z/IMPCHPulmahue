@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
+import { motion } from 'framer-motion';
 import { ChevronRight, Calendar, User, ArrowLeft, Search } from 'lucide-react';
 
 export default function NewsArchive() {
@@ -22,8 +23,8 @@ export default function NewsArchive() {
     }, []);
 
     const filteredNews = news.filter(item =>
-        item.titulo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.resumen.toLowerCase().includes(searchTerm.toLowerCase())
+        (item.titulo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (item.resumen || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     if (isLoading) {
