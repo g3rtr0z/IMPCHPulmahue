@@ -73,8 +73,8 @@ export default function Sidebar({
               className="h-12 w-12 shrink-0 object-contain"
             />
             <div className="min-w-0">
-              <span className="block truncate font-serif text-lg font-bold leading-none text-slate-900">
-                IMPCH <span className="italic text-primary">Pulmahue</span>
+              <span className="block truncate text-lg font-bold leading-none text-[#1B2A47]">
+                IMPCH <span className="text-[#2A5FA0]">Pulmahue</span>
               </span>
               <span className="mt-1.5 block text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
                 Portal de gestión

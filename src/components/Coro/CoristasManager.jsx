@@ -212,24 +212,40 @@ export default function CoristasManager() {
 
   return (
     <div className="space-y-6">
-      {/* Cabecera */}
+      {/* Contenedor Principal */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-          <div>
-            <h2 className="text-2xl font-bold text-[#1B2A47] flex items-center gap-2.5">
-              <Users className="w-6 h-6 text-[#2A5FA0]" />
-              <span>Mis Coristas</span>
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Administre la nómina de integrantes del Coro Instrumental ({totalActivos} activos ·{" "}
-              {totalInactivos} inactivos).
-            </p>
+        {/* Buscador, Filtro por Estado y Botón Agregar en una sola barra limpia */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 pb-6 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row flex-1 gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar por nombre, RUT, dirección o teléfono..."
+                className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              />
+            </div>
+
+            <div className="relative sm:w-52">
+              <Filter className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              >
+                <option value="todos">Todos ({coristas.length})</option>
+                <option value="activo">Activos ({totalActivos})</option>
+                <option value="inactivo">Inactivos ({totalInactivos})</option>
+              </select>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={handleOpenNew}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-sm font-semibold shadow-sm transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors shrink-0"
           >
             <UserPlus className="w-4 h-4" />
             <span>Agregar Corista</span>
@@ -254,33 +270,6 @@ export default function CoristasManager() {
             </button>
           </div>
         )}
-
-        {/* Buscador y Filtros por Estado */}
-        <div className="mt-6 flex flex-col sm:flex-row gap-3.5">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar corista por nombre, RUT, dirección o teléfono..."
-              className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-            />
-          </div>
-
-          <div className="relative sm:w-56">
-            <Filter className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-            >
-              <option value="todos">Todos los estados ({coristas.length})</option>
-              <option value="activo">Solo Activos ({totalActivos})</option>
-              <option value="inactivo">Solo Inactivos ({totalInactivos})</option>
-            </select>
-          </div>
-        </div>
 
         {/* Tabla de Coristas */}
         <div className="mt-6">
@@ -418,13 +407,13 @@ export default function CoristasManager() {
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
                               isActive
-                                ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
+                                ? "bg-[#F1F5FA] text-[#2A5FA0] ring-1 ring-inset ring-[#2A5FA0]/25"
                                 : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/20"
                             }`}
                           >
                             <span
                               className={`h-1.5 w-1.5 rounded-full ${
-                                isActive ? "bg-emerald-500" : "bg-slate-400"
+                                isActive ? "bg-[#2A5FA0]" : "bg-slate-400"
                               }`}
                             />
                             {isActive ? "Activo" : "Inactivo"}
@@ -449,7 +438,7 @@ export default function CoristasManager() {
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                                 isActive
                                   ? "border-slate-200 text-slate-600 hover:bg-slate-100"
-                                  : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                  : "border-[#2A5FA0]/30 bg-[#F1F5FA] text-[#2A5FA0] hover:bg-[#1B2A47] hover:text-white"
                               }`}
                               title={isActive ? "Desactivar corista" : "Activar corista"}
                             >

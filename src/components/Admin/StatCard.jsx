@@ -1,28 +1,33 @@
 const TONES = {
   blue: {
-    icon: "text-impch-blue",
-    iconBg: "bg-impch-blue-pale",
-    bar: "bg-impch-blue",
+    icon: "text-[#2A5FA0]",
+    iconBg: "bg-[#F1F5FA]",
+    bar: "bg-[#2A5FA0]",
+  },
+  navy: {
+    icon: "text-[#1B2A47]",
+    iconBg: "bg-[#F1F5FA]",
+    bar: "bg-[#1B2A47]",
   },
   emerald: {
-    icon: "text-emerald-600",
-    iconBg: "bg-emerald-50",
-    bar: "bg-emerald-500",
+    icon: "text-[#2A5FA0]",
+    iconBg: "bg-[#F1F5FA]",
+    bar: "bg-[#2A5FA0]",
   },
   amber: {
-    icon: "text-amber-600",
-    iconBg: "bg-amber-50",
-    bar: "bg-amber-400",
+    icon: "text-[#1B2A47]",
+    iconBg: "bg-[#F1F5FA]",
+    bar: "bg-[#1B2A47]",
   },
   violet: {
-    icon: "text-violet-600",
-    iconBg: "bg-violet-50",
-    bar: "bg-violet-500",
+    icon: "text-[#2A5FA0]",
+    iconBg: "bg-[#F1F5FA]",
+    bar: "bg-[#2A5FA0]",
   },
   rose: {
-    icon: "text-rose-600",
-    iconBg: "bg-rose-50",
-    bar: "bg-rose-500",
+    icon: "text-[#1B2A47]",
+    iconBg: "bg-[#F1F5FA]",
+    bar: "bg-[#1B2A47]",
   },
 };
 

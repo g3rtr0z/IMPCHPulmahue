@@ -71,12 +71,12 @@
 
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 68px;
+    scroll-padding-top: 72px;
   }
 
   @media (min-width: 1024px) {
     html {
-      scroll-padding-top: 76px;
+      scroll-padding-top: 80px;
     }
   }
 
@@ -132,30 +132,16 @@
 }
 
 /* =========================================
-   Etiqueta de Sección Amigable e Institucional
+   Etiqueta de Sección en Texto Plano
    ========================================= */
 .section-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
-  border-radius: 9999px;
-  background-color: var(--color-impch-blue-pale);
-  border: 1px solid rgba(42, 95, 160, 0.16);
+  display: block;
   font-family: var(--font-sans);
   font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
   color: var(--color-impch-blue);
-}
-
-.section-tag::before {
-  content: '';
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--color-impch-blue);
 }
 
 /* =========================================

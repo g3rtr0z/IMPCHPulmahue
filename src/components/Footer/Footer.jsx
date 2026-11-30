@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { contactInfo, navLinks } from '../../data/siteData';
-import { MapPin, Mail, Phone } from 'lucide-react';
+import { contactInfo, navLinks, servicios as fallbackServicios } from '../../data/siteData';
+import { MapPin, ExternalLink, Clock, MessageCircle } from 'lucide-react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useNavigate } from 'react-router-dom';
@@ -27,7 +27,8 @@ const socialIcons = {
 };
 
 export default function Footer() {
-  const [socials, setSocials] = useState([]);
+  const [socialConfig, setSocialConfig] = useState({});
+  const [schedules, setSchedules] = useState([]);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -36,12 +37,7 @@ export default function Footer() {
         const docRef = doc(db, 'config', 'social');
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          const data = docSnap.data();
-          const activeSocials = [];
-          if (data.facebook) activeSocials.push({ label: 'Facebook', href: data.facebook });
-          if (data.instagram) activeSocials.push({ label: 'Instagram', href: data.instagram });
-          if (data.youtube) activeSocials.push({ label: 'YouTube', href: data.youtube });
-          setSocials(activeSocials);
+          setSocialConfig(docSnap.data());
         }
       } catch (err) {
         console.error('Error fetching social config:', err);
@@ -49,6 +45,29 @@ export default function Footer() {
     };
     fetchSocials();
   }, []);
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(
+      doc(db, 'config', 'schedules'),
+      (snap) => {
+        if (snap.exists()) {
+          setSchedules(snap.data().items || []);
+        }
+      },
+      (error) => {
+        console.error('Error fetching real-time schedules:', error);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
+  const activeSchedules = schedules.filter((s) => s.activo !== false);
+  const displaySchedules =
+    activeSchedules.length > 0 ? activeSchedules : fallbackServicios;
+
+  const whatsappUrl = `https://wa.me/${contactInfo.whatsappNumber}?text=${encodeURIComponent(
+    'Hola, me gustaría recibir información sobre IMPCH Pulmahue.'
+  )}`;
 
   const handleNavClick = (e, href) => {
     if (href.startsWith('#')) {
@@ -64,13 +83,13 @@ export default function Footer() {
   return (
     <footer className="bg-[#1B2A47] text-white/80">
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 py-14 sm:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-          {/* Identidad */}
-          <div className="md:col-span-5 flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row justify-between gap-10">
+          {/* Columna 1: Identidad */}
+          <div className="w-full lg:w-[32%] flex flex-col gap-4">
             <div className="flex items-center gap-3.5">
               <img
                 src="/logo-impch.png"
-                alt="Escudo Oficial IMPCH"
+                alt="Logo IMPCH Pulmahue"
                 className="h-11 w-auto object-contain"
               />
               <div>
@@ -79,43 +98,24 @@ export default function Footer() {
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm leading-relaxed text-white/70 max-w-sm">
-              Congregación cristiana dedicada a la proclamación del Evangelio de Jesucristo, la
-              enseñanza bíblica y el servicio en Padre Las Casas, Región de La Araucanía.
+            <p className="text-xs sm:text-sm leading-relaxed text-white/75 max-w-sm">
+              Somos una iglesia cristiana comprometida con compartir el mensaje de Jesucristo,
+              fortalecer la fe y crecer como una familia espiritual en Padre Las Casas.
             </p>
-
-            {socials.length > 0 && (
-              <div className="flex items-center gap-2.5 pt-1">
-                {socials.map(({ href, label }) => (
-                  <a
-                    key={label}
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    aria-label={label}
-                    className="flex items-center justify-center w-10 h-10 border border-white/20 text-white/80 hover:text-white hover:border-white/50 bg-white/10 rounded-xl transition-colors"
-                  >
-                    {label === 'Facebook' && socialIcons.Facebook}
-                    {label === 'Instagram' && socialIcons.Instagram}
-                    {label === 'YouTube' && socialIcons.YouTube}
-                  </a>
-                ))}
-              </div>
-            )}
           </div>
 
-          {/* Secciones */}
-          <div className="md:col-span-3 flex flex-col gap-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-white pb-2.5 border-b border-white/15">
-              Secciones
+          {/* Columna 2: Navegación */}
+          <div className="w-full sm:w-auto lg:w-[16%] flex flex-col gap-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-white pb-2.5 border-b border-white/15">
+              Navegación
             </p>
-            <nav className="flex flex-col gap-2.5" aria-label="Enlaces de pie de página">
+            <nav className="flex flex-col gap-2.5" aria-label="Navegación de pie de página">
               {navLinks.map((link) => (
                 <a
                   key={link.label}
                   href={link.href}
                   onClick={(e) => handleNavClick(e, link.href)}
-                  className="text-xs sm:text-sm text-white/70 hover:text-white transition-colors w-fit"
+                  className="text-xs sm:text-sm text-white/75 hover:text-white transition-colors w-fit"
                 >
                   {link.label}
                 </a>
@@ -123,46 +123,102 @@ export default function Footer() {
             </nav>
           </div>
 
-          {/* Contacto */}
-          <div className="md:col-span-4 flex flex-col gap-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-white pb-2.5 border-b border-white/15">
-              Información Oficial
+          {/* Columna 3: Servicios (Horarios de cultos, Ubicación y Cómo llegar) */}
+          <div className="w-full lg:w-[26%] flex flex-col gap-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-white pb-2.5 border-b border-white/15">
+              Servicios
             </p>
-            <div className="flex flex-col gap-3 text-xs sm:text-sm">
+            <div className="space-y-2.5 text-xs sm:text-sm">
+              <div className="space-y-1.5">
+                {displaySchedules.slice(0, 3).map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2 text-white/80">
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-[#93C5FD] shrink-0" />
+                      <span>
+                        <strong className="text-white">{item.dia}:</strong>{' '}
+                        {item.servicio || item.titulo}
+                      </span>
+                    </span>
+                    <span className="text-xs font-semibold text-[#93C5FD] shrink-0">
+                      {item.hora || item.horario}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <p className="flex items-start gap-2 text-white/75 text-xs">
+                  <MapPin className="w-4 h-4 text-[#93C5FD] shrink-0 mt-0.5" />
+                  <span>{contactInfo.direccion}</span>
+                </p>
+                <a
+                  href={contactInfo.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#93C5FD] hover:text-white transition-colors"
+                >
+                  <span>Cómo llegar en Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Columna 4: Redes Sociales (Facebook, Instagram, YouTube, WhatsApp) */}
+          <div className="w-full lg:w-[22%] flex flex-col gap-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-white pb-2.5 border-b border-white/15">
+              Redes Sociales
+            </p>
+            <div className="flex flex-col gap-2.5 text-xs sm:text-sm">
               <a
-                href="https://maps.google.com/?q=IMPCH+Pulmahue,+Padre+Las+Casas,+Chile"
+                href={socialConfig.facebook || '#contacto'}
+                target={socialConfig.facebook ? '_blank' : undefined}
+                rel={socialConfig.facebook ? 'noopener noreferrer' : undefined}
+                className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-white/85 hover:text-white transition-colors"
+              >
+                {socialIcons.Facebook}
+                <span>Facebook</span>
+              </a>
+
+              <a
+                href={socialConfig.instagram || '#contacto'}
+                target={socialConfig.instagram ? '_blank' : undefined}
+                rel={socialConfig.instagram ? 'noopener noreferrer' : undefined}
+                className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-white/85 hover:text-white transition-colors"
+              >
+                {socialIcons.Instagram}
+                <span>Instagram</span>
+              </a>
+
+              <a
+                href={socialConfig.youtube || '#contacto'}
+                target={socialConfig.youtube ? '_blank' : undefined}
+                rel={socialConfig.youtube ? 'noopener noreferrer' : undefined}
+                className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-white/85 hover:text-white transition-colors"
+              >
+                {socialIcons.YouTube}
+                <span>YouTube</span>
+              </a>
+
+              <a
+                href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-start gap-2.5 text-white/75 hover:text-white transition-colors"
+                className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-[#2A5FA0] hover:bg-[#3B72B8] text-white font-semibold transition-colors"
               >
-                <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-white/75" />
-                <span>{contactInfo.direccion}</span>
-              </a>
-              <a
-                href={`mailto:${contactInfo.email}`}
-                className="flex items-center gap-2.5 text-white/75 hover:text-white transition-colors"
-              >
-                <Mail className="w-4 h-4 shrink-0 text-white/75" />
-                <span>{contactInfo.email}</span>
-              </a>
-              <a
-                href={`tel:${contactInfo.telefono.replace(/\s+/g, '')}`}
-                className="flex items-center gap-2.5 text-white/75 hover:text-white transition-colors"
-              >
-                <Phone className="w-4 h-4 shrink-0 text-white/75" />
-                <span>{contactInfo.telefono}</span>
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp</span>
               </a>
             </div>
-
-            <DynamicSchedules />
           </div>
         </div>
       </div>
 
-      <div className="border-t border-white/15 bg-[#0F1A2E]/60">
+      {/* Línea Inferior de Derechos Reservados en Estándar Flexbox */}
+      <div className="border-t border-white/15 bg-[#0F1A2E]/70">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <span className="text-xs text-white/60">
-            © {new Date().getFullYear()} Iglesia Metodista Pentecostal de Chile — Pulmahue.
+          <span className="text-xs text-white/70">
+            © 2026 IMPCH Pulmahue. Todos los derechos reservados.
           </span>
           <span className="text-[11px] text-white/60">
             Padre Las Casas · Región de La Araucanía · Chile
@@ -170,49 +226,5 @@ export default function Footer() {
         </div>
       </div>
     </footer>
-  );
-}
-
-function DynamicSchedules() {
-  const [schedules, setSchedules] = useState([]);
-
-  useEffect(() => {
-    const unsubscribe = onSnapshot(
-      doc(db, 'config', 'schedules'),
-      (snap) => {
-        if (snap.exists()) {
-          setSchedules(snap.data().items || []);
-        }
-      },
-      (error) => {
-        console.error('Error fetching real-time schedules:', error);
-      }
-    );
-
-    return () => unsubscribe();
-  }, []);
-
-  const sundayItems = schedules.filter((item) => item.dia.toLowerCase().includes('doming'));
-  if (sundayItems.length === 0) return null;
-
-  return (
-    <div className="mt-2 space-y-2">
-      {sundayItems.map((item, index) => (
-        <div
-          key={index}
-          className="p-3.5 bg-white/10 border border-white/15 rounded-xl flex items-center justify-between gap-2"
-        >
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75">
-              {item.dia}
-            </p>
-            <span className="text-xs text-white font-semibold">{item.servicio}</span>
-          </div>
-          <span className="text-xs text-white font-semibold bg-[#2A5FA0] px-3 py-1 rounded-lg">
-            {item.hora}
-          </span>
-        </div>
-      ))}
-    </div>
   );
 }

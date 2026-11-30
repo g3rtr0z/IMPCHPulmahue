@@ -24,7 +24,7 @@ export const ALL_ADMIN_NAVIGATION = [
     { name: "Redes Sociales", id: "redes", icon: Share2, perm: "redes" },
     { name: "Panel de Coro", id: "coroDashboard", icon: Music, perm: "coroDashboard" },
     { name: "Mis Coristas", id: "coroCoristas", icon: Users, perm: "coroCoristas" },
-    { name: "Asistencia", id: "coroAsistencia", icon: ClipboardCheck, perm: "coroAsistencia" },
+    { name: "Pasar Asistencia", id: "coroAsistencia", icon: ClipboardCheck, perm: "coroAsistencia" },
     { name: "Programación de Cultos", id: "coroProgramacion", icon: ListMusic, perm: "coroProgramacion" },
     { name: "Historial y Reportes", id: "coroHistorial", icon: BarChart3, perm: "coroHistorial" },
     { name: "Control de Usuarios", id: "editUsers", icon: UserCog, perm: "editUsers" },

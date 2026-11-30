@@ -3,10 +3,13 @@ import { AuthProvider } from "./context/AuthContext";
 import { useSectionSnap } from "./hooks/useSectionSnap";
 import Header from "./components/Header/Header.jsx";
 import Hero from "./components/Hero/Hero.jsx";
+import About from "./components/About/About.jsx";
 import Services from "./components/Services/Services.jsx";
 import Ministries from "./components/Ministries/Ministries";
 import News from "./components/News/News.jsx";
+import InvitationBanner from "./components/Invitation/InvitationBanner.jsx";
 import NewsDetail from "./pages/NewsDetailPage";
+import NewsArchive from "./pages/NewsPage";
 import Contact from "./components/Contact/Contact.jsx";
 import Footer from "./components/Footer/Footer.jsx";
 import Login from "./pages/LoginPage";
@@ -23,9 +26,11 @@ function Home() {
   return (
     <>
       <Hero />
+      <About />
       <Services />
       <Ministries />
       <News />
+      <InvitationBanner />
       <Contact />
     </>
   );
@@ -56,6 +61,7 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/auth/action" element={<ResetPasswordHandler />} />
+            <Route path="/noticias" element={<NewsArchive />} />
             <Route path="/noticia/:id" element={<NewsDetail />} />
             <Route
               path="/admin"

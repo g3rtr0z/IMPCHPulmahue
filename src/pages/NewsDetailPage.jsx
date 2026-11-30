@@ -104,12 +104,13 @@ export default function NewsDetail() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0F1A2E] via-[#1B2A47]/70 to-[#0F1A2E]/40" />
 
-                <div className="relative z-10 w-full px-5 sm:px-8">
-                    <div className="max-w-[1000px] mx-auto">
+                <div className="relative z-10 w-full px-5 sm:px-8 lg:px-10">
+                    <div className="max-w-[1280px] mx-auto flex justify-center">
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.15 }}
+                            className="w-full max-w-[1000px]"
                         >
                             <button
                                 onClick={() => navigate('/')}
@@ -138,13 +139,13 @@ export default function NewsDetail() {
                 </div>
             </div>
 
-            {/* Content Section */}
-            <div className="max-w-[1000px] mx-auto px-5 sm:px-8 mb-20">
+            {/* Content Section en Estándar Flexbox */}
+            <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 mb-20 flex justify-center">
                 <motion.div
                     initial={{ opacity: 0, y: 24 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.2, duration: 0.5 }}
-                    className="bg-white px-6 sm:px-12 py-10 sm:py-14 rounded-2xl shadow-lg -mt-16 relative z-10 border border-slate-200/80"
+                    className="w-full max-w-[1000px] bg-white px-6 sm:px-12 py-10 sm:py-14 rounded-2xl shadow-lg -mt-16 relative z-10 border border-slate-200/80"
                 >
                     <div className="max-w-3xl mx-auto">
                         <div className="max-w-none text-slate-700 leading-relaxed font-sans">

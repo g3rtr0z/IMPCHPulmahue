@@ -36,40 +36,42 @@ export default function NewsArchive() {
     }
 
     return (
-        <section className="min-h-screen bg-slate-50 pt-32 pb-24">
-            <div className="max-w-[1400px] mx-auto px-8">
-                {/* Header Page */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16 px-4">
-                    <div>
+        <section className="min-h-screen bg-[#F8FAFC] pt-28 pb-20">
+            <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10">
+                {/* Header Page en Estándar Flexbox */}
+                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-12">
+                    <div className="flex-1 lg:max-w-[58%]">
                         <button
                             onClick={() => navigate('/')}
-                            className="flex items-center gap-2 text-slate-400 hover:text-impch-primary font-bold text-[10px] uppercase tracking-widest mb-6 transition-colors"
+                            className="inline-flex items-center gap-2 text-slate-500 hover:text-[#1B2A47] font-bold text-xs uppercase tracking-wider mb-4 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Regresar al Inicio
                         </button>
-                        <h1 className="text-4xl md:text-6xl font-serif font-bold text-slate-900 mb-4">
+                        <h1 className="text-3xl sm:text-5xl font-bold text-[#1B2A47] mb-3">
                             Archivo de Noticias
                         </h1>
-                        <p className="text-slate-500 text-lg max-w-2xl leading-relaxed">
+                        <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
                             Explora el registro histórico de las actividades, eventos y testimonios de nuestra congregación.
                         </p>
                     </div>
 
-                    <div className="relative w-full max-w-md">
-                        <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300" />
-                        <input
-                            type="text"
-                            placeholder="Buscar noticias..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-16 pr-8 py-5 bg-white border border-slate-100 rounded-3xl shadow-soft focus:outline-none focus:border-impch-primary focus:ring-4 focus:ring-impch-primary/5 transition-all font-medium text-slate-600"
-                        />
+                    <div className="w-full lg:w-[38%]">
+                        <div className="relative w-full">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <input
+                                type="text"
+                                placeholder="Buscar noticias..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full pl-11 pr-4 py-3.5 bg-white border border-slate-200 rounded-xl shadow-xs focus:outline-none focus:border-[#2A5FA0] transition-all text-sm font-medium text-[#1B2A47]"
+                            />
+                        </div>
                     </div>
                 </div>
 
-                {/* News Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+                {/* News List en Estándar Flexbox */}
+                <div className="flex flex-wrap items-stretch gap-6 lg:gap-7">
                     {filteredNews.length > 0 ? (
                         filteredNews.map((item, index) => (
                             <motion.article
@@ -77,7 +79,7 @@ export default function NewsArchive() {
                                 initial={{ opacity: 0, y: 20 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: index * 0.05 }}
-                                className="group bg-white rounded-[32px] overflow-hidden border border-slate-100/50 shadow-soft hover:shadow-2xl hover:shadow-impch-primary/5 transition-all duration-500 cursor-pointer flex flex-col"
+                                className="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1.167rem)] group bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-md transition-all duration-300 cursor-pointer flex flex-col"
                                 onClick={() => navigate(`/noticia/${item.id}`)}
                             >
                                 <div className="relative aspect-[16/10] overflow-hidden">
@@ -117,7 +119,7 @@ export default function NewsArchive() {
                             </motion.article>
                         ))
                     ) : (
-                        <div className="col-span-full py-32 text-center bg-white rounded-[40px] border border-dashed border-slate-200">
+                        <div className="w-full py-32 text-center bg-white rounded-[40px] border border-dashed border-slate-200">
                             <div className="bg-slate-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-slate-300">
                                 <Search className="w-10 h-10" />
                             </div>

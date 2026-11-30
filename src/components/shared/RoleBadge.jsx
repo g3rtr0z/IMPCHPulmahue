@@ -41,7 +41,7 @@ export default function RoleBadge({ roleId }) {
                                 <ul className="space-y-1.5">
                                     {permissions.map((perm) => (
                                         <li key={perm} className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#2A5FA0]" />
                                             {perm}
                                         </li>
                                     ))}

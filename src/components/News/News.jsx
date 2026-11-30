@@ -13,7 +13,7 @@ import {
 import { storage, db } from '../../firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useAuth } from '../../context/AuthContext';
-import { ChevronRight, Upload, X, Newspaper, Calendar } from 'lucide-react';
+import { ChevronRight, Upload, X, Newspaper, Calendar, ArrowRight } from 'lucide-react';
 
 export default function News() {
   const { isComms } = useAuth();
@@ -107,36 +107,47 @@ export default function News() {
     }
   };
 
+  const displayedNews = news.slice(0, 6);
+
   return (
     <section
       id="noticias"
-      className="py-12 sm:py-16 bg-[#F8FAFC] border-b border-slate-200/80"
+      className="min-h-[calc(100svh-72px)] lg:min-h-[calc(100svh-80px)] flex items-center py-14 sm:py-20 bg-[#F8FAFC] border-b border-slate-200/80"
     >
-      <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10">
-        {/* Encabezado */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
-          <div className="max-w-2xl">
-            <div className="section-tag mb-2.5">Comunicaciones</div>
+      <div className="max-w-[1280px] mx-auto w-full px-5 sm:px-8 lg:px-10">
+        {/* Encabezado en Estándar Flexbox */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 sm:mb-12">
+          <div className="flex-1 lg:max-w-[58%]">
+            <span className="section-tag mb-2">Actualidad Congregacional</span>
             <h2 className="font-bold text-2xl sm:text-4xl text-[#1B2A47] mb-2">
-              Actualidad Institucional
+              Noticias y actividades
             </h2>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Crónicas, actividades y comunicados oficiales de nuestra iglesia para mantenernos
-              informados y unidos.
+              Manténgase informado sobre nuestros cultos especiales, aniversarios, encuentros de
+              coros y actividades congregacionales.
             </p>
           </div>
 
-          {isComms && (
-            <div className="shrink-0">
+          <div className="flex flex-wrap items-center lg:justify-end gap-3 shrink-0">
+            {isComms && (
               <button
                 type="button"
                 onClick={() => setShowForm(!showForm)}
-                className="w-full sm:w-auto text-xs sm:text-sm font-semibold px-5 py-3 bg-[#1B2A47] text-white hover:bg-[#2A5FA0] transition-colors rounded-xl"
+                className="text-xs sm:text-sm font-semibold px-5 py-2.5 bg-[#2A5FA0] text-white hover:bg-[#1B2A47] transition-colors rounded-xl"
               >
                 {showForm ? 'Cancelar' : 'Nueva Noticia'}
               </button>
-            </div>
-          )}
+            )}
+
+            <button
+              type="button"
+              onClick={() => navigate('/noticias')}
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold px-5 py-2.5 bg-white text-[#1B2A47] border border-slate-200 hover:border-[#2A5FA0] hover:bg-[#F1F5FA] transition-colors rounded-xl shadow-2xs"
+            >
+              <span>Ver todas las noticias</span>
+              <ArrowRight className="w-4 h-4 text-[#2A5FA0]" />
+            </button>
+          </div>
         </div>
 
         {/* Formulario de Publicación (Solo Comunicaciones) */}
@@ -247,21 +258,21 @@ export default function News() {
           </div>
         )}
 
-        {/* Grilla de Noticias */}
+        {/* Tarjetas de Noticias en Estándar Flexbox */}
         {isLoading ? (
           <div className="flex justify-center py-14">
             <div className="w-7 h-7 border-2 border-[#2A5FA0] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
-            {news.length > 0 ? (
-              news.map((item) => (
+          <div className="flex flex-wrap items-stretch gap-6 lg:gap-7">
+            {displayedNews.length > 0 ? (
+              displayedNews.map((item) => (
                 <article
                   key={item.id}
                   onClick={() => navigate(`/noticia/${item.id}`)}
-                  className="group cursor-pointer bg-white border border-slate-200/90 rounded-2xl overflow-hidden flex flex-col shadow-[0_2px_12px_-2px_rgba(27,42,71,0.04)] hover:shadow-[0_14px_30px_-8px_rgba(27,42,71,0.10)] hover:-translate-y-1 hover:border-[#2A5FA0]/40 transition-all duration-300"
+                  className="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1.167rem)] group cursor-pointer bg-white border border-slate-200/90 rounded-2xl overflow-hidden flex flex-col shadow-[0_2px_12px_-2px_rgba(27,42,71,0.04)] hover:shadow-[0_14px_30px_-8px_rgba(27,42,71,0.10)] hover:-translate-y-1 hover:border-[#2A5FA0]/40 transition-all duration-300"
                 >
-                  {/* Imagen Limpia */}
+                  {/* Fotografía de Portada */}
                   <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
                     {isComms && (
                       <button
@@ -284,7 +295,7 @@ export default function News() {
                     />
                   </div>
 
-                  {/* Contenido Amigable */}
+                  {/* Contenido: Fecha, Título, Descripción breve y Botón "Leer más" */}
                   <div className="flex flex-col flex-grow p-6 sm:p-7">
                     <div className="flex flex-wrap items-center gap-2 mb-3">
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F1F5FA] text-[11px] font-semibold text-[#2A5FA0]">
@@ -302,7 +313,7 @@ export default function News() {
                     </p>
                     <div className="mt-auto pt-4 border-t border-slate-100">
                       <span className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F1F5FA] group-hover:bg-[#1B2A47] text-[#1B2A47] group-hover:text-white border border-[#2A5FA0]/20 group-hover:border-[#1B2A47] text-xs font-semibold transition-all duration-200 w-full sm:w-fit">
-                        <span>Leer comunicado</span>
+                        <span>Leer más</span>
                         <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                       </span>
                     </div>
@@ -310,12 +321,12 @@ export default function News() {
                 </article>
               ))
             ) : (
-              <div className="col-span-full py-16 px-6 text-center bg-white border border-slate-200/90 rounded-2xl flex flex-col items-center">
+              <div className="w-full py-16 px-6 text-center bg-white border border-slate-200/90 rounded-2xl flex flex-col items-center">
                 <div className="w-12 h-12 rounded-2xl bg-[#F1F5FA] flex items-center justify-center mb-4">
                   <Newspaper className="w-6 h-6 text-[#2A5FA0]" />
                 </div>
                 <p className="text-sm font-semibold text-[#1B2A47] mb-1">
-                  Aún no hay comunicados publicados
+                  Aún no hay noticias publicadas
                 </p>
                 <p className="text-xs sm:text-sm text-slate-500 max-w-sm">
                   Próximamente compartiremos aquí las novedades y actividades de nuestra iglesia.
