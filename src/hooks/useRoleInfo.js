@@ -15,6 +15,7 @@ export const permissionLabels = {
     coroAsistencia: "Registrar Asistencia a Ensayos",
     coroProgramacion: "Programación de Himnos y Alabanzas",
     coroHistorial: "Historial y Reportes de Coro",
+    coroInformeWord: "Generador de Informes Semestrales Word",
     editUsers: "Editar Usuarios",
     manageSystem: "Gestionar Roles y Permisos",
 };
@@ -25,6 +26,7 @@ export const CHOIR_DEFAULT_PERMISSIONS = [
     "coroAsistencia",
     "coroProgramacion",
     "coroHistorial",
+    "coroInformeWord",
 ];
 
 const defaultRoles = {
@@ -38,13 +40,14 @@ const defaultRoles = {
             "horarios",
             "calendario",
             "redes",
+            "coroInformeWord",
             "editUsers",
             "manageSystem",
         ],
     },
     pastor: {
         nombre: "Pastor",
-        permisos: ["dashboard", "viewMembers", "peticiones", "horarios", "calendario"],
+        permisos: ["dashboard", "viewMembers", "peticiones", "horarios", "calendario", "coroInformeWord"],
     },
     comunicaciones: {
         nombre: "Comunicaciones",
@@ -76,11 +79,17 @@ export function useRoleInfo(roleId) {
                     const data = snap.data();
                     setRoleName(data.nombre || defaultRoles[roleId]?.nombre || roleId);
                     const storedPerms = Array.isArray(data.permisos) ? data.permisos : [];
-                    // Si es jefe_coro_instrumental y aún no tiene permisos grabados en el doc, usar los exclusivos del coro
-                    const raw =
+                    // Si es jefe_coro_instrumental, garantizamos que incluya el generador de informes semestrales Word
+                    let raw =
                         roleId === "jefe_coro_instrumental" && storedPerms.length === 0
                             ? CHOIR_DEFAULT_PERMISSIONS
                             : storedPerms;
+                    if (
+                        (roleId === "jefe_coro_instrumental" || roleId === "admin") &&
+                        !raw.includes("coroInformeWord")
+                    ) {
+                        raw = [...raw, "coroInformeWord"];
+                    }
                     setRawPermissions(raw);
                     setPermissions(raw.map((p) => permissionLabels[p] || p));
                 } else {

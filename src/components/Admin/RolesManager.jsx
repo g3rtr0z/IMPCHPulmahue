@@ -23,6 +23,7 @@ const INITIAL_PERMISSIONS_STATE = {
   coroAsistencia: false,
   coroProgramacion: false,
   coroHistorial: false,
+  coroInformeWord: false,
   editUsers: false,
   manageSystem: false,
 };

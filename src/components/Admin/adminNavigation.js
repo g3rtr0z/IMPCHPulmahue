@@ -11,7 +11,8 @@ import {
     ClipboardCheck,
     ListMusic,
     BarChart3,
-    Music
+    Music,
+    FileText
 } from "lucide-react";
 
 export const ALL_ADMIN_NAVIGATION = [
@@ -27,6 +28,7 @@ export const ALL_ADMIN_NAVIGATION = [
     { name: "Pasar Asistencia", id: "coroAsistencia", icon: ClipboardCheck, perm: "coroAsistencia" },
     { name: "Programación de Cultos", id: "coroProgramacion", icon: ListMusic, perm: "coroProgramacion" },
     { name: "Historial y Reportes", id: "coroHistorial", icon: BarChart3, perm: "coroHistorial" },
+    { name: "Generador Informe Word", id: "coroInformeWord", icon: FileText, perm: "coroInformeWord" },
     { name: "Control de Usuarios", id: "editUsers", icon: UserCog, perm: "editUsers" },
     { name: "Roles y Permisos", id: "manageSystem", icon: ShieldCheck, perm: "manageSystem" },
 ];

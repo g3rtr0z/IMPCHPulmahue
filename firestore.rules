@@ -33,6 +33,10 @@ service cloud.firestore {
       allow read, write: if isChoirLeader();
     }
 
+    match /coro_informes/{informeId} {
+      allow read, write: if isChoirLeader() || getUserRole() == 'pastor';
+    }
+
     // Lectura pública institucional (noticias, horarios y redes)
     match /noticias/{noticiaId} {
       allow read: if true;

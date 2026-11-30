@@ -7,6 +7,7 @@ import CoristasManager from "../components/Coro/CoristasManager";
 import AsistenciaManager from "../components/Coro/AsistenciaManager";
 import ProgramacionCultosManager from "../components/Coro/ProgramacionCultosManager";
 import HistorialReportesCoro from "../components/Coro/HistorialReportesCoro";
+import InformeSemestralGenerator from "../components/Coro/InformeSemestralGenerator";
 import { useRoleInfo } from "../hooks/useRoleInfo";
 import { ALL_ADMIN_NAVIGATION } from "../components/Admin/adminNavigation";
 
@@ -49,6 +50,8 @@ export default function CoroDashboardPage() {
         return <ProgramacionCultosManager />;
       case "coroHistorial":
         return <HistorialReportesCoro />;
+      case "coroInformeWord":
+        return <InformeSemestralGenerator />;
       default:
         return <CoroDashboardStats onNavigate={setActiveTab} />;
     }

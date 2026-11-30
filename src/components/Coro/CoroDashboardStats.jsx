@@ -11,6 +11,7 @@ import {
   ArrowRight,
   BookOpen,
   Clock,
+  FileText,
 } from "lucide-react";
 import {
   DEFAULT_REHEARSAL_TIME,
@@ -94,6 +95,11 @@ export default function CoroDashboardStats({ onNavigate }) {
       title: "Historial de Asistencia",
       icon: BarChart3,
     },
+    {
+      id: "coroInformeWord",
+      title: "Informe Semestral Word",
+      icon: FileText,
+    },
   ];
 
   const devocionalCita =
@@ -170,7 +176,7 @@ export default function CoroDashboardStats({ onNavigate }) {
       </div>
 
       {/* 2. Accesos Directos Compactos (Una sola barra limpia) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {shortcuts.map((item) => {
           const Icon = item.icon;
           return (

@@ -5,6 +5,7 @@ import PrayerRequestsManager from "../components/Pastor/PrayerRequestsManager";
 import PastorDashboardStats from "../components/Pastor/PastorDashboardStats";
 import CalendarManager from "../components/Pastor/CalendarManager";
 import ScheduleManager from "../components/Pastor/ScheduleManager";
+import InformeSemestralGenerator from "../components/Coro/InformeSemestralGenerator";
 import AdminSidebar from "../components/Admin/Layout/Sidebar";
 import DashboardTopbar from "../components/Admin/Layout/DashboardTopbar";
 import { useRoleInfo } from "../hooks/useRoleInfo";
@@ -51,6 +52,8 @@ export default function PastorDashboard() {
         return <PrayerRequestsManager />;
       case "horarios":
         return <ScheduleManager />;
+      case "coroInformeWord":
+        return <InformeSemestralGenerator />;
       default:
         return (
           <div className="flex flex-col items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center">

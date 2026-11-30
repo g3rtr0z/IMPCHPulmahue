@@ -14,6 +14,7 @@ import CoristasManager from "../components/Coro/CoristasManager";
 import AsistenciaManager from "../components/Coro/AsistenciaManager";
 import ProgramacionCultosManager from "../components/Coro/ProgramacionCultosManager";
 import HistorialReportesCoro from "../components/Coro/HistorialReportesCoro";
+import InformeSemestralGenerator from "../components/Coro/InformeSemestralGenerator";
 import DashboardTopbar from "../components/Admin/Layout/DashboardTopbar";
 import { useAuth } from "../context/AuthContext";
 import { useRoleInfo } from "../hooks/useRoleInfo";
@@ -81,6 +82,8 @@ export default function AdminDashboard() {
         return <ProgramacionCultosManager />;
       case "coroHistorial":
         return <HistorialReportesCoro />;
+      case "coroInformeWord":
+        return <InformeSemestralGenerator />;
       default:
         return (
           <div className="flex flex-col items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center">
