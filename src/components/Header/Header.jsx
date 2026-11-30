@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { navLinks, contactInfo } from '../../data/siteData';
-import { User, Menu, X, Phone, Mail, MapPin, Instagram, Facebook, Youtube } from 'lucide-react';
+import { User, Menu, X, Phone, Mail, MapPin, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Header() {
@@ -10,31 +10,34 @@ export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [activeHash, setActiveHash] = useState(window.location.hash || '#inicio');
 
   useEffect(() => {
     const handleScroll = () => {
-      const sections = ['inicio', 'servicios', 'departamentos', 'noticias'];
+      setScrolled(window.scrollY > 12);
+      const sections = ['inicio', 'servicios', 'departamentos', 'noticias', 'contacto'];
       for (const section of sections) {
         const element = document.getElementById(section);
         if (element) {
           const rect = element.getBoundingClientRect();
-          if (rect.top <= 112 && rect.bottom >= 112) {
+          if (rect.top <= 110 && rect.bottom >= 110) {
             setActiveHash(`#${section}`);
             break;
           }
         }
       }
     };
-
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    return () => {
+      document.body.style.overflow = '';
+    };
   }, [mobileOpen]);
 
   const handleNavClick = (e, href) => {
@@ -56,98 +59,96 @@ export default function Header() {
     else logout().then(() => { window.location.href = '/'; });
   };
 
-  const half = Math.ceil(navLinks.length / 2);
-  const leftLinks = navLinks.slice(0, half);
-  const rightLinks = navLinks.slice(half);
-
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 w-full z-[100] shadow-md bg-white border-b border-slate-100">
-        {/* Upper Top Bar - Always Visible Navy Blue */}
-        <div className="hidden lg:block bg-[#1e3a5f] text-white/90 h-8">
-          <div className="max-w-[1400px] mx-auto h-full px-8 flex justify-between items-center text-[10px] uppercase tracking-widest font-semibold">
-            <div className="flex gap-8">
-              <span className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-impch-accent-light" />
-                {contactInfo.telefono}
+      <header
+        className={`fixed top-0 left-0 right-0 w-full z-[100] bg-white/90 backdrop-blur-md border-b transition-all duration-300 ${
+          scrolled
+            ? 'border-slate-200/90 shadow-[0_4px_20px_-4px_rgba(27,42,71,0.07)]'
+            : 'border-slate-200/70'
+        }`}
+      >
+        <div className="max-w-[1280px] mx-auto w-full h-[68px] lg:h-[76px] px-5 sm:px-8 lg:px-10 flex items-center justify-between gap-4">
+          {/* Identidad Institucional */}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+              setMobileOpen(false);
+              setActiveHash('#inicio');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center gap-3 group shrink-0"
+            aria-label="IMPCH Pulmahue — Inicio"
+          >
+            <img
+              src="/logo-impch.png"
+              alt="Escudo Oficial IMPCH"
+              className="h-9 sm:h-10 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+            />
+            <div className="flex flex-col leading-tight">
+              <span className="font-bold text-base sm:text-lg tracking-tight text-[#1B2A47]">
+                IMPCH Pulmahue
               </span>
-              <span className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-impch-accent-light" />
-                {contactInfo.email}
+              <span className="text-[11px] font-medium text-slate-500">
+                Iglesia Metodista Pentecostal
               </span>
             </div>
-            <div className="flex gap-8">
-              <span className="flex items-center gap-2">
-                <MapPin className="w-3.5 h-3.5 text-impch-accent-light" />
-                {contactInfo.direccion}
-              </span>
-              <div className="flex gap-4 border-l border-white/10 pl-4">
-                <Facebook className="w-3.5 h-3.5 hover:text-impch-accent-light cursor-pointer transition-colors" />
-                <Instagram className="w-3.5 h-3.5 hover:text-impch-accent-light cursor-pointer transition-colors" />
-                <Youtube className="w-3.5 h-3.5 hover:text-impch-accent-light cursor-pointer transition-colors" />
-              </div>
-            </div>
-          </div>
-        </div>
+          </a>
 
-        {/* Main Header Row - Always White/Solid */}
-        <div className="w-full h-20 flex justify-center py-0">
-          <div className="max-w-[1400px] w-full relative flex items-center justify-between px-8 lg:px-12">
-            
-            {/* Left Column: Branding */}
-            <div className="flex-1 flex justify-start items-center">
-              <a
-                href="/"
-                onClick={(e) => { e.preventDefault(); navigate('/'); setMobileOpen(false); setActiveHash('#inicio'); }}
-                className="flex items-center gap-5 group"
-              >
-                <img src="/logo-impch.png" alt="Logo IMPCH" className="h-14 w-auto object-contain transition-transform duration-500 group-hover:scale-110" />
-                <div className="flex flex-col">
-                  <span className="font-serif italic text-2xl text-impch-primary font-bold leading-none">IMPCH</span>
-                  <span className="font-sans text-[11px] uppercase tracking-[0.35em] font-extrabold text-[#111827]">Pulmahue</span>
-                </div>
-              </a>
-            </div>
+          {/* Navegación Central (PC) */}
+          <nav className="hidden lg:flex items-center gap-2" aria-label="Navegación principal">
+            {navLinks.map((link) => {
+              const isActive = activeHash === link.href && location.pathname === '/';
+              return (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  onClick={(e) => handleNavClick(e, link.href)}
+                  className={`relative px-3.5 py-2 text-[13px] font-medium transition-colors duration-200 ${
+                    isActive
+                      ? 'text-[#1B2A47] font-semibold'
+                      : 'text-slate-600 hover:text-[#1B2A47]'
+                  }`}
+                >
+                  {link.label}
+                  <span
+                    className={`absolute bottom-0.5 left-3.5 right-3.5 h-[2px] rounded-full bg-[#2A5FA0] transition-all duration-200 ${
+                      isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-0'
+                    }`}
+                  />
+                </a>
+              );
+            })}
+          </nav>
 
-            {/* Center Column: Full Navigation */}
-            <nav className="hidden lg:flex items-center justify-center gap-12">
-              {navLinks.map((link) => {
-                const isActive = activeHash === link.href && location.pathname === '/';
-                return (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    onClick={(e) => handleNavClick(e, link.href)}
-                    className={`nav-link text-[11px] font-bold uppercase tracking-[0.25em] transition-all duration-300 relative group
-                      ${isActive ? 'text-impch-primary' : 'text-slate-500 hover:text-impch-primary'}`}
-                  >
-                    {link.label}
-                    <span className={`absolute -bottom-2 left-0 w-0 h-0.5 bg-impch-primary transition-all duration-300 group-hover:w-full ${isActive ? 'w-full' : ''}`} />
-                  </a>
-                );
-              })}
-            </nav>
-
-            {/* Right Column: Actions */}
-            <div className="flex-1 hidden lg:flex items-center justify-end">
-              <button
-                onClick={currentUser ? handlePortal : () => navigate('/login')}
-                className="flex items-center justify-center gap-2 px-8 py-3 rounded-full text-[10px] font-bold uppercase tracking-widest bg-impch-primary text-white hover:bg-impch-accent shadow-md transition-all duration-300 transform active:scale-95"
-              >
-                <User className="w-3.5 h-3.5" />
-                {currentUser ? 'Portal' : 'Miembros'}
-              </button>
-            </div>
-
-            {/* Mobile Menu Toggle */}
-            <button className="lg:hidden p-2 text-slate-900" onClick={() => setMobileOpen((v) => !v)}>
-              {mobileOpen ? <X className="w-8 h-8" /> : <Menu className="w-8 h-8" />}
+          {/* Botón Intranet (PC) */}
+          <div className="hidden lg:flex items-center">
+            <button
+              type="button"
+              onClick={currentUser ? handlePortal : () => navigate('/login')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-[13px] font-semibold bg-[#1B2A47] text-white hover:bg-[#2A5FA0] shadow-xs hover:shadow-sm transition-all duration-200 rounded-xl"
+            >
+              <User className="w-4 h-4" />
+              <span>{currentUser ? 'Ir al Portal' : 'Intranet'}</span>
             </button>
           </div>
+
+          {/* Botón Menú (Celular / Tablet) */}
+          <button
+            type="button"
+            className="lg:hidden inline-flex items-center justify-center w-11 h-11 text-[#1B2A47] bg-slate-50 hover:bg-[#F1F5FA] border border-slate-200/80 rounded-xl transition-colors"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </header>
 
-      {/* Mobile Drawer */}
+      {/* Menú Lateral Móvil */}
       <AnimatePresence>
         {mobileOpen && (
           <>
@@ -155,30 +156,42 @@ export default function Header() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[150] bg-slate-900/40 backdrop-blur-md lg:hidden"
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-[150] bg-[#1B2A47]/40 backdrop-blur-xs lg:hidden"
               onClick={() => setMobileOpen(false)}
             />
-            <motion.div
+            <motion.aside
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 h-full w-80 max-w-[85vw] z-[160] bg-white flex flex-col shadow-2xl lg:hidden"
+              transition={{ type: 'tween', duration: 0.24, ease: 'easeOut' }}
+              className="fixed top-0 right-0 bottom-0 w-80 max-w-[86vw] z-[160] bg-white rounded-l-2xl flex flex-col shadow-2xl lg:hidden"
+              aria-label="Menú móvil"
             >
-              <div className="flex items-center justify-between px-8 h-[80px] border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <img src="/logo-impch.png" alt="Logo IMPCH" className="h-10 w-auto" />
-                  <div className="flex flex-col">
-                    <span className="font-serif italic text-lg text-impch-primary leading-none">IMPCH</span>
-                    <span className="font-sans text-[8px] uppercase tracking-widest font-bold">Pulmahue</span>
+              {/* Cabecera Drawer */}
+              <div className="flex items-center justify-between px-5 h-[68px] border-b border-slate-200/80">
+                <div className="flex items-center gap-2.5">
+                  <img src="/logo-impch.png" alt="Logo IMPCH" className="h-8 w-auto" />
+                  <div className="flex flex-col leading-tight">
+                    <span className="font-bold text-sm text-[#1B2A47]">IMPCH Pulmahue</span>
+                    <span className="text-[10px] text-slate-500">Padre Las Casas</span>
                   </div>
                 </div>
-                <button onClick={() => setMobileOpen(false)} className="p-2 text-slate-400">
-                  <X className="w-6 h-6" />
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-10 h-10 flex items-center justify-center text-slate-500 hover:text-[#1B2A47] hover:bg-slate-100 rounded-xl transition-colors"
+                  aria-label="Cerrar menú"
+                >
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <nav className="flex-1 overflow-y-auto px-6 py-10 flex flex-col gap-2">
+              {/* Enlaces */}
+              <nav className="flex-1 overflow-y-auto px-4 py-6 flex flex-col gap-1.5">
+                <p className="px-3 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Menú Principal
+                </p>
                 {navLinks.map((link) => {
                   const isActive = activeHash === link.href && location.pathname === '/';
                   return (
@@ -186,25 +199,64 @@ export default function Header() {
                       key={link.label}
                       href={link.href}
                       onClick={(e) => handleNavClick(e, link.href)}
-                      className={`flex items-center px-6 py-4 text-xs font-bold tracking-[0.2em] uppercase transition-all rounded-xl
-                        ${isActive ? 'bg-impch-primary text-white shadow-lg' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'}`}
+                      className={`flex items-center justify-between px-4 min-h-[46px] text-sm font-medium rounded-xl transition-colors ${
+                        isActive
+                          ? 'bg-[#F1F5FA] text-[#1B2A47] font-semibold'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-[#1B2A47]'
+                      }`}
                     >
-                      {link.label}
+                      <span>{link.label}</span>
+                      <ChevronRight
+                        className={`w-4 h-4 ${isActive ? 'text-[#2A5FA0]' : 'text-slate-300'}`}
+                      />
                     </a>
                   );
                 })}
+
+                <div className="mt-6 p-4 rounded-xl bg-[#F8FAFC] border border-slate-200/80 space-y-3 text-xs text-slate-600">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2A5FA0]">
+                    Información de Contacto
+                  </p>
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-[#2A5FA0] shrink-0 mt-0.5" />
+                    <span>{contactInfo.direccion}</span>
+                  </div>
+                  <a
+                    href={`tel:${contactInfo.telefono.replace(/\s+/g, '')}`}
+                    className="flex items-center gap-2.5 hover:text-[#1B2A47]"
+                  >
+                    <Phone className="w-4 h-4 text-[#2A5FA0] shrink-0" />
+                    <span>{contactInfo.telefono}</span>
+                  </a>
+                  <a
+                    href={`mailto:${contactInfo.email}`}
+                    className="flex items-center gap-2.5 hover:text-[#1B2A47]"
+                  >
+                    <Mail className="w-4 h-4 text-[#2A5FA0] shrink-0" />
+                    <span className="truncate">{contactInfo.email}</span>
+                  </a>
+                </div>
               </nav>
 
-              <div className="p-8 border-t border-slate-100">
+              {/* Acceso Intranet */}
+              <div className="p-4 border-t border-slate-200/80">
                 <button
-                  onClick={currentUser ? handlePortal : () => { navigate('/login'); setMobileOpen(false); }}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-impch-primary text-white text-[10px] font-bold uppercase tracking-[0.2em] rounded-xl shadow-lg"
+                  type="button"
+                  onClick={
+                    currentUser
+                      ? handlePortal
+                      : () => {
+                          navigate('/login');
+                          setMobileOpen(false);
+                        }
+                  }
+                  className="w-full flex items-center justify-center gap-2 py-3.5 text-sm font-semibold bg-[#1B2A47] text-white hover:bg-[#2A5FA0] transition-colors rounded-xl"
                 >
                   <User className="w-4 h-4" />
-                  {currentUser ? 'Ir al Portal' : 'Acceso Miembros'}
+                  <span>{currentUser ? 'Ir al Portal' : 'Acceso Intranet'}</span>
                 </button>
               </div>
-            </motion.div>
+            </motion.aside>
           </>
         )}
       </AnimatePresence>

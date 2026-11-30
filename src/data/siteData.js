@@ -1,8 +1,9 @@
 export const navLinks = [
   { label: 'Inicio', href: '#inicio', active: true },
-  { label: 'Servicios', href: '#servicios' },
+  { label: 'Reuniones', href: '#servicios' },
   { label: 'Departamentos', href: '#departamentos' },
-  { label: 'Noticias', href: '#noticias' }
+  { label: 'Noticias', href: '#noticias' },
+  { label: 'Contacto', href: '#contacto' },
 ];
 
 export const servicios = [
@@ -28,78 +29,77 @@ export const servicios = [
 
 export const ministerios = [
   {
-    titulo: 'Dorcas',
+    titulo: 'Cuerpo de Dorcas',
     subtitulo: 'Departamento de Mujeres',
-    descripcion: 'Mujeres comprometidas con la oración, el servicio y el apoyo mutuo dentro de la congregación y la comunidad, siguiendo el ejemplo de fidelidad y generosidad de la Biblia.',
+    descripcion: 'Mujeres comprometidas con la oración, el servicio cristiano y la ayuda fraterna dentro de la congregación y la comunidad.',
     imagen: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=700&h=500&fit=crop',
     detalle: {
-      lider: 'Directora de Dorcas',
+      lider: 'Jefa de Cuerpo',
       horario: 'Reuniones semanales',
       miembros: 'Hermanas de la congregación',
     },
   },
   {
-    titulo: 'Voluntarios',
-    subtitulo: 'Departamento de Hombres',
-    descripcion: 'Hombres al servicio de la iglesia y la comunidad, comprometidos con el trabajo, la integridad y el liderazgo familiar fundamentado en los valores del evangelio.',
+    titulo: 'Cuerpo de Voluntarios',
+    subtitulo: 'Departamento de Varones',
+    descripcion: 'Varones al servicio de la iglesia y la proclamación del evangelio, fundamentados en la integridad y el testimonio cristiano.',
     imagen: 'https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=700&h=500&fit=crop',
     detalle: {
-      lider: 'Director de Hombres',
+      lider: 'Jefe de Cuerpo',
       horario: 'Reuniones periódicas',
       miembros: 'Hermanos de la congregación',
     },
   },
   {
     titulo: 'Coro Instrumental',
-    subtitulo: 'Ministerio de Música y Alabanza',
-    descripcion: 'Músicos y cantores consagrados que lideran la adoración congregacional, ofreciendo sus talentos al servicio de Dios en cada culto y evento especial de la iglesia.',
+    subtitulo: 'Ministerio de Alabanza',
+    descripcion: 'Músicos y cantores consagrados que guían la alabanza congregacional en cada servicio y actividad especial de nuestra iglesia.',
     imagen: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?w=700&h=500&fit=crop',
     detalle: {
-      lider: 'Director Musical',
-      horario: 'Ensayos y cultos dominicales',
-      miembros: 'Músicos y cantores',
+      lider: 'Jefe de Coro',
+      horario: 'Ensayos y cultos generales',
+      miembros: 'Músicos y coristas',
     },
   },
   {
-    titulo: 'Oficiales',
-    subtitulo: 'Cuerpo de Liderazgo',
-    descripcion: 'Líderes ordenados que apoyan la visión pastoral, el orden congregacional y el cuidado espiritual de los miembros, sirviendo como columna de la estructura eclesial.',
+    titulo: 'Junta de Oficiales',
+    subtitulo: 'Gobierno y Administración',
+    descripcion: 'Cuerpo de hermanos ordenados que colaboran junto al Pastorado en el cuidado espiritual, administrativo y el orden de la iglesia.',
     imagen: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=700&h=500&fit=crop',
     detalle: {
-      lider: 'Pastor Principal',
-      horario: 'Según agenda ministerial',
-      miembros: 'Diáconos y líderes',
+      lider: 'Pastor Gobernante',
+      horario: 'Según agenda institucional',
+      miembros: 'Oficiales Diáconos',
     },
   },
   {
-    titulo: 'Jóvenes',
-    subtitulo: 'Sociedad de Jóvenes',
-    descripcion: 'La próxima generación reunida en torno a la fe, la comunidad y el propósito. Jóvenes que viven el evangelio activamente a través del compañerismo, el estudio y la misión.',
+    titulo: 'Juventud Mixta',
+    subtitulo: 'Departamento de Jóvenes',
+    descripcion: 'Jóvenes y señoritas unidos en el estudio de la Palabra, la predicación y el compañerismo cristiano al servicio del Señor.',
     imagen: 'https://images.unsplash.com/photo-1529070538774-1843cb3265df?w=700&h=500&fit=crop',
     detalle: {
-      lider: 'Presidente de Jóvenes',
+      lider: 'Jefe de Juventud',
       horario: 'Sábados 18:00 hrs',
       miembros: 'Jóvenes de la congregación',
     },
   },
   {
-    titulo: 'Niños',
-    subtitulo: 'Ministerio Infantil',
-    descripcion: 'Sembrando la palabra de Dios en corazones pequeños pero valientes. Un espacio seguro, alegre y formativo donde los niños aprenden a conocer y amar a Jesús.',
+    titulo: 'Escuela Dominical',
+    subtitulo: 'Departamento Infantil',
+    descripcion: 'Formación bíblica y valórica para los niños de nuestra iglesia en un ambiente de cuidado, enseñanza y amor cristiano.',
     imagen: 'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?w=700&h=500&fit=crop',
     detalle: {
-      lider: 'Directora de Niños',
+      lider: 'Directora Escuela Dominical',
       horario: 'Domingos 11:00 hrs',
-      miembros: 'Niños de la congregación',
+      miembros: 'Niños y maestros',
     },
   },
 ];
 
-
 export const contactInfo = {
-  direccion: 'Los Queltehues 1230, Padre las casas, Temuco',
+  direccion: 'Los Queltehues 1230, Padre Las Casas, Temuco',
   email: 'contacto@impchpulmahue.cl',
-  telefono: '+56 9 61331033',
+  telefono: '+56 9 6133 1033',
 };
 
 export const socialLinks = [

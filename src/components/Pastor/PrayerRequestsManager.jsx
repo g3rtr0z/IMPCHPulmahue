@@ -79,7 +79,7 @@ export default function PrayerRequestsManager() {
   });
 
   return (
-    <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-slate-100 pb-6">
         <div>
           <h2 className="text-2xl font-serif font-bold text-slate-900 flex items-center gap-2">
@@ -106,11 +106,11 @@ export default function PrayerRequestsManager() {
           />
         </div>
 
-        <div className="flex bg-slate-100 p-1 rounded-xl">
-          <button onClick={() => setStatusFilter("all")} className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "all" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Todas</button>
-          <button onClick={() => setStatusFilter("pendiente")} className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "pendiente" ? "bg-white text-amber-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Pendientes</button>
-          <button onClick={() => setStatusFilter("contactado")} className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "contactado" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Contactados</button>
-          <button onClick={() => setStatusFilter("unido")} className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "unido" ? "bg-white text-emerald-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Unidos</button>
+        <div className="flex overflow-x-auto bg-slate-100 p-1 rounded-xl">
+          <button onClick={() => setStatusFilter("all")} aria-pressed={statusFilter === "all"} className={`shrink-0 px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "all" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Todas</button>
+          <button onClick={() => setStatusFilter("pendiente")} aria-pressed={statusFilter === "pendiente"} className={`shrink-0 px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "pendiente" ? "bg-white text-amber-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Pendientes</button>
+          <button onClick={() => setStatusFilter("contactado")} aria-pressed={statusFilter === "contactado"} className={`shrink-0 px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "contactado" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Contactados</button>
+          <button onClick={() => setStatusFilter("unido")} aria-pressed={statusFilter === "unido"} className={`shrink-0 px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${statusFilter === "unido" ? "bg-white text-emerald-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Unidos</button>
         </div>
       </div>
 
@@ -126,12 +126,12 @@ export default function PrayerRequestsManager() {
             </div>
           )}
           {filteredRequests.map((req) => (
-            <div key={req.id} className="relative flex flex-col bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-6 overflow-hidden hover:shadow-md transition-shadow group">
+            <div key={req.id} className="relative flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm p-6 overflow-hidden hover:shadow-md transition-shadow group">
               <div className="flex justify-between items-start mb-4">
                 <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${getStatusStyles(req.estado || "pendiente")}`}>
                   <StatusIcon status={req.estado || "pendiente"} /> <span className="capitalize">{req.estado || "pendiente"}</span>
                 </span>
-                <span className="text-xs text-slate-400 flex items-center gap-1 font-medium">
+                <span className="text-xs text-slate-500 flex items-center gap-1 font-medium">
                   {req.createdAt ? new Date(req.createdAt.toMillis()).toLocaleDateString() : "Reciente"}
                 </span>
               </div>
@@ -165,7 +165,7 @@ export default function PrayerRequestsManager() {
                     </button>
                   )}
                 </div>
-                <button onClick={() => handleDelete(req.id)} className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100">
+                <button onClick={() => handleDelete(req.id)} aria-label={`Eliminar solicitud de ${req.nombre}`} className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

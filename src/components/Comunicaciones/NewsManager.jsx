@@ -160,9 +160,9 @@ export default function NewsManager() {
     return (
         <div className="space-y-6">
             {/* Cabecera */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                 <div>
-                    <h2 className="text-2xl font-serif font-bold text-impch-dark-panel">
+                    <h2 className="text-2xl font-serif font-bold text-slate-900">
                         Gestión de Noticias
                     </h2>
                     <p className="text-slate-500 text-sm mt-1">
@@ -171,7 +171,7 @@ export default function NewsManager() {
                 </div>
                 <button
                     onClick={() => setShowForm(!showForm)}
-                    className="flex items-center gap-2 bg-impch-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-impch-primary-hover transition-colors shadow-soft whitespace-nowrap"
+                    className="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-primary-hover transition-colors shadow-sm whitespace-nowrap"
                 >
                     {showForm ? (
                         "Ver Listado"
@@ -185,12 +185,12 @@ export default function NewsManager() {
 
             {/* Formulario de Creación (Sin transiciones) */}
             {showForm ? (
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
                     <div className="flex items-center justify-between mb-8 border-b border-slate-100 pb-6">
-                        <h3 className="text-xl font-serif font-bold text-impch-dark-panel">
+                        <h3 className="text-xl font-serif font-bold text-slate-900">
                             Redactar Nueva Noticia
                         </h3>
-                        <p className="text-xs text-slate-400 font-medium">Completa los campos para publicar</p>
+                        <p className="text-xs text-slate-500 font-medium">Completa los campos para publicar</p>
                     </div>
 
                     <form onSubmit={handleCreate} className="space-y-8">
@@ -199,42 +199,42 @@ export default function NewsManager() {
                             {/* Columna Principal: Contenido */}
                             <div className="lg:col-span-2 space-y-6">
                                 <div>
-                                    <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">
+                                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-2">
                                         Título de la Noticia <span className="text-red-500">*</span>
                                     </label>
                                     <input
                                         type="text"
                                         value={newPost.titulo}
                                         onChange={(e) => setNewPost({ ...newPost, titulo: e.target.value })}
-                                        className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-impch-primary/20 focus:border-impch-primary transition-all text-sm font-medium"
+                                        className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-impch-primary/20 focus:border-impch-primary transition-all text-sm font-medium"
                                         placeholder="Ej: Gran Servicio de Acción de Gracias..."
                                         required
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">
+                                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-2">
                                         Resumen de Portada <span className="text-red-500">*</span>
                                     </label>
                                     <textarea
                                         value={newPost.resumen}
                                         onChange={(e) => setNewPost({ ...newPost, resumen: e.target.value })}
                                         rows="2"
-                                        className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-impch-primary/20 focus:border-impch-primary transition-all text-sm resize-none font-medium"
+                                        className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-impch-primary/20 focus:border-impch-primary transition-all text-sm resize-none font-medium"
                                         placeholder="Un texto corto y llamativo para la miniatura..."
                                         required
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">
+                                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-2">
                                         Cuerpo de la Noticia <span className="text-red-500">*</span>
                                     </label>
                                     <textarea
                                         value={newPost.contenido}
                                         onChange={(e) => setNewPost({ ...newPost, contenido: e.target.value })}
                                         rows="10"
-                                        className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-impch-primary/20 focus:border-impch-primary transition-all text-sm resize-y font-medium"
+                                        className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-impch-primary/20 focus:border-impch-primary transition-all text-sm resize-y font-medium"
                                         placeholder="Escribe aquí toda la información del evento..."
                                         required
                                     />
@@ -243,8 +243,8 @@ export default function NewsManager() {
 
                             {/* Columna Lateral: Media y Autor */}
                             <div className="space-y-6">
-                                <div className="p-6 bg-slate-50/50 rounded-3xl border border-slate-100">
-                                    <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                                <div className="p-6 bg-slate-50/50 rounded-2xl border border-slate-200">
+                                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-4 flex items-center gap-2">
                                         <ImageIcon className="w-4 h-4" />
                                         Imagen Destacada
                                     </label>
@@ -277,14 +277,14 @@ export default function NewsManager() {
                                     </div>
                                 </div>
 
-                                <div className="p-6 bg-slate-50/50 rounded-3xl border border-slate-100">
-                                    <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                                <div className="p-6 bg-slate-50/50 rounded-2xl border border-slate-200">
+                                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-4 flex items-center gap-2">
                                         <Newspaper className="w-4 h-4" />
                                         Detalles de Publicación
                                     </label>
                                     <div className="space-y-4">
                                         <div>
-                                            <label className="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Autor / Depto</label>
+                                            <label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-[0.12em]">Autor / Depto</label>
                                             <input
                                                 type="text"
                                                 value={newPost.autor}
@@ -303,14 +303,14 @@ export default function NewsManager() {
                             <button
                                 type="button"
                                 onClick={() => setShowForm(false)}
-                                className="px-6 py-3 text-slate-400 font-bold text-xs uppercase tracking-widest hover:text-slate-900 transition-colors"
+                                className="px-6 py-3 text-slate-500 font-semibold text-xs uppercase tracking-[0.12em] hover:text-slate-900 transition-colors"
                             >
                                 Cancelar
                             </button>
                             <button
                                 type="submit"
                                 disabled={isSaving}
-                                className={`bg-slate-900 text-white px-10 py-4 rounded-2xl text-sm font-black uppercase tracking-widest transition-all shadow-soft flex items-center gap-3 ${isSaving ? 'opacity-70 cursor-not-allowed' : 'hover:bg-black hover:-translate-y-0.5'}`}
+                                className={`bg-primary text-white px-8 py-3.5 rounded-lg text-sm font-semibold transition-all shadow-sm flex items-center gap-3 ${isSaving ? 'opacity-70 cursor-not-allowed' : 'hover:bg-primary-hover'}`}
                             >
                                 {isSaving ? (
                                     <>
@@ -326,9 +326,9 @@ export default function NewsManager() {
                 </div>
             ) : (
                 /* Lista de Noticias */
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                     {isLoading ? (
-                        <div className="p-10 text-center text-slate-400 animate-pulse">
+                        <div className="p-10 text-center text-slate-500 animate-pulse">
                             Cargando noticias...
                         </div>
                     ) : news.length === 0 ? (
@@ -346,13 +346,13 @@ export default function NewsManager() {
                             <table className="w-full min-w-max text-left border-collapse">
                                 <thead>
                                     <tr className="bg-slate-50/50 border-b border-slate-100">
-                                        <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                        <th className="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-[0.12em]">
                                             Noticia
                                         </th>
-                                        <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                        <th className="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-[0.12em]">
                                             Fecha / Autor
                                         </th>
-                                        <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">
+                                        <th className="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-[0.12em] text-right">
                                             Acciones
                                         </th>
                                     </tr>
@@ -405,13 +405,15 @@ export default function NewsManager() {
                                                         rel="noreferrer"
                                                         className="p-2 text-slate-400 hover:text-impch-primary hover:bg-blue-50 rounded-lg transition-colors border border-transparent hover:border-blue-100"
                                                         title="Ver en la web"
+                                                        aria-label={`Ver ${item.titulo} en la web`}
                                                     >
                                                         <Link className="w-4 h-4" />
                                                     </a>
                                                     <button
                                                         onClick={() => handleDelete(item.id)}
                                                         className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors border border-transparent hover:border-red-100"
-                                                        title="Eliminar Noticia"
+                                                        title="Eliminar noticia"
+                                                        aria-label={`Eliminar ${item.titulo}`}
                                                     >
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>

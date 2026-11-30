@@ -125,7 +125,7 @@ export default function CalendarManager() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div>
                         <h2 className="text-2xl font-serif font-bold text-slate-900 flex items-center gap-2">
@@ -138,7 +138,7 @@ export default function CalendarManager() {
                     </div>
                     <button
                         onClick={() => handleOpenModal()}
-                        className="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-primary-hover shadow-sm transition-all flex items-center gap-2 hover:-translate-y-0.5">
+                        className="bg-primary text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-primary-hover shadow-sm transition-colors flex items-center gap-2">
                         <Plus className="w-5 h-5" />
                         Agregar evento
                     </button>
@@ -146,13 +146,13 @@ export default function CalendarManager() {
             </div>
 
             {loading ? (
-                <div className="flex justify-center items-center py-20 bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50">
+                <div className="flex justify-center items-center py-20 bg-white rounded-2xl border border-slate-200 shadow-sm">
                     <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                     {/* Local Events List */}
-                    <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
                         <div className="flex items-center gap-3 mb-6 border-b border-slate-100 pb-4">
                             <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
                                 <Building2 className="w-6 h-6" />
@@ -173,18 +173,20 @@ export default function CalendarManager() {
                                             <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-blue-400 stroke-2" /> {ev.location}</span>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
+                                    <div className="flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-all">
                                         <button
                                             onClick={() => handleOpenModal(ev)}
-                                            className="text-slate-400 hover:text-primary p-2 bg-white rounded-xl shadow-sm border border-slate-200"
+                                            className="text-slate-400 hover:text-primary p-2 bg-white rounded-lg shadow-sm border border-slate-200"
                                             title="Editar evento"
+                                            aria-label={`Editar ${ev.title}`}
                                         >
                                             <Edit2 className="w-4 h-4" />
                                         </button>
                                         <button
                                             onClick={() => handleDeleteEvento(ev.id)}
-                                            className="text-slate-400 hover:text-red-500 p-2 bg-white rounded-xl shadow-sm border border-slate-200"
+                                            className="text-slate-400 hover:text-red-500 p-2 bg-white rounded-lg shadow-sm border border-slate-200"
                                             title="Eliminar evento"
+                                            aria-label={`Eliminar ${ev.title}`}
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -200,7 +202,7 @@ export default function CalendarManager() {
                     </div>
 
                     {/* Sectoral Events List */}
-                    <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
                         <div className="flex items-center gap-3 mb-6 border-b border-slate-100 pb-4">
                             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
                                 <Map className="w-6 h-6" />
@@ -221,18 +223,20 @@ export default function CalendarManager() {
                                             <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-emerald-400 stroke-2" /> {ev.location}</span>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
+                                    <div className="flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-all">
                                         <button
                                             onClick={() => handleOpenModal(ev)}
-                                            className="text-slate-400 hover:text-primary p-2 bg-white rounded-xl shadow-sm border border-slate-200"
+                                            className="text-slate-400 hover:text-primary p-2 bg-white rounded-lg shadow-sm border border-slate-200"
                                             title="Editar evento"
+                                            aria-label={`Editar ${ev.title}`}
                                         >
                                             <Edit2 className="w-4 h-4" />
                                         </button>
                                         <button
                                             onClick={() => handleDeleteEvento(ev.id)}
-                                            className="text-slate-400 hover:text-red-500 p-2 bg-white rounded-xl shadow-sm border border-slate-200"
+                                            className="text-slate-400 hover:text-red-500 p-2 bg-white rounded-lg shadow-sm border border-slate-200"
                                             title="Eliminar evento"
+                                            aria-label={`Eliminar ${ev.title}`}
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -252,10 +256,11 @@ export default function CalendarManager() {
             {/* Form Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-8 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-                    <div className="bg-white rounded-3xl w-full max-w-xl p-6 md:p-8 shadow-2xl relative my-auto">
+                    <div className="bg-white rounded-2xl w-full max-w-xl p-6 md:p-8 shadow-2xl relative my-auto">
                         <button
                             onClick={() => setShowModal(false)}
-                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-50 transition-colors"
+                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-slate-50 transition-colors"
+                            aria-label="Cerrar formulario"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -351,14 +356,14 @@ export default function CalendarManager() {
                                     type="button"
                                     onClick={() => setShowModal(false)}
                                     disabled={formLoading}
-                                    className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors shadow-sm disabled:opacity-50"
+                                    className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-sm disabled:opacity-50"
                                 >
                                     Cancelar
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={formLoading}
-                                    className="flex-1 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-hover shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+                                    className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
                                 >
                                     {formLoading ? "Guardando..." : "Guardar Evento"}
                                 </button>

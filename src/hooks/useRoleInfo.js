@@ -14,6 +14,13 @@ const permissionLabels = {
     manageSystem: "Gestionar Roles y Permisos",
 };
 
+const defaultRoles = {
+    admin: { nombre: "Administrador", permisos: ["dashboard", "viewMembers", "createEvents", "peticiones", "horarios", "calendario", "redes", "editUsers", "manageSystem"] },
+    pastor: { nombre: "Pastor", permisos: ["dashboard", "viewMembers", "peticiones", "horarios", "calendario"] },
+    comunicaciones: { nombre: "Comunicaciones", permisos: ["createEvents", "redes"] },
+    user: { nombre: "Usuario Base", permisos: [] },
+};
+
 /**
  * Returns { roleName, permissions[] } for a given roleId with REAL-TIME updates.
  */
@@ -23,15 +30,8 @@ export function useRoleInfo(roleId) {
     const [rawPermissions, setRawPermissions] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    const defaultRoles = {
-        admin: { nombre: "Administrador", permisos: ["dashboard", "viewMembers", "createEvents", "peticiones", "horarios", "calendario", "redes", "editUsers", "manageSystem"] },
-        pastor: { nombre: "Pastor", permisos: ["dashboard", "viewMembers", "peticiones", "horarios", "calendario"] },
-        comunicaciones: { nombre: "Comunicaciones", permisos: ["createEvents", "redes"] },
-        user: { nombre: "Usuario Base", permisos: [] },
-    };
-
     useEffect(() => {
-        if (!roleId) { setLoading(false); return; }
+        if (!roleId) return;
 
         // Suscripción en tiempo real a los cambios del rol
         const unsubscribe = onSnapshot(doc(db, "roles", roleId), (snap) => {
@@ -60,5 +60,5 @@ export function useRoleInfo(roleId) {
         return () => unsubscribe();
     }, [roleId]);
 
-    return { roleName, permissions, rawPermissions, loading };
+    return { roleName, permissions, rawPermissions, loading: roleId ? loading : false };
 }

@@ -2,7 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { motion, useScroll, useSpring } from 'framer-motion';
+import { useScroll, useSpring } from 'framer-motion';
 import { ArrowLeft, Calendar, User, Share2, Facebook, MessageCircle, Mail, Clock, Hash } from 'lucide-react';
 
 export default function NewsDetail() {

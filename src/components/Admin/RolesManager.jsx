@@ -157,7 +157,7 @@ export default function RolesManager() {
   };
 
   return (
-    <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-slate-100 pb-6">
         <div>
           <h2 className="text-2xl font-serif font-bold text-slate-900 flex items-center gap-2">
@@ -173,7 +173,7 @@ export default function RolesManager() {
             resetForm();
             setShowModal(true);
           }}
-          className="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-primary-hover shadow-sm transition-all focus:ring-2 focus:ring-primary/50 flex items-center gap-2 hover:-translate-y-0.5"
+          className="bg-primary text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-primary-hover shadow-sm transition-colors flex items-center gap-2"
         >
           <Plus className="w-5 h-5" />
           Nuevo Rol
@@ -203,6 +203,7 @@ export default function RolesManager() {
                   <button
                     onClick={() => editRole(role)}
                     className="p-1.5 text-slate-400 hover:text-blue-600 bg-white rounded-lg shadow-sm ring-1 ring-slate-200"
+                    aria-label={`Editar rol ${role.nombre}`}
                   >
                     <Edit2 className="w-4 h-4" />
                   </button>
@@ -210,6 +211,7 @@ export default function RolesManager() {
                     <button
                       onClick={() => handleDeleteRole(role.id)}
                       className="p-1.5 text-slate-400 hover:text-red-600 bg-white rounded-lg shadow-sm ring-1 ring-slate-200"
+                      aria-label={`Eliminar rol ${role.nombre}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -218,7 +220,7 @@ export default function RolesManager() {
               </div>
 
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
                   Permisos Activos
                 </h4>
                 <ul className="space-y-2">
@@ -249,7 +251,7 @@ export default function RolesManager() {
                       </li>
                     ))
                   ) : (
-                    <li className="text-sm text-slate-400 italic bg-white px-3 py-1.5 rounded-lg border border-slate-100 shadow-sm flex items-center gap-2">
+                    <li className="text-sm text-slate-500 italic bg-white px-3 py-1.5 rounded-lg border border-slate-100 shadow-sm flex items-center gap-2">
                       <X className="w-4 h-4 text-slate-300" /> Sin permisos
                     </li>
                   )}
@@ -263,10 +265,11 @@ export default function RolesManager() {
       {/* Modal for Creating/Editing Role */}
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-lg p-6 md:p-8 shadow-2xl relative">
+          <div className="bg-white rounded-2xl w-full max-w-lg p-6 md:p-8 shadow-2xl relative">
             <button
               onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-50 transition-colors"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-slate-50 transition-colors"
+              aria-label="Cerrar formulario"
             >
               <X className="w-5 h-5" />
             </button>
@@ -453,7 +456,7 @@ export default function RolesManager() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-hover shadow-sm transition-all focus:ring-2 focus:ring-primary/50 flex items-center justify-center gap-2"
+                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2"
                 >
                   <Check className="w-5 h-5" />
                   Guardar Cambios

@@ -57,7 +57,7 @@ export default function ScheduleManager() {
     };
 
     return (
-        <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8 w-full border border-slate-100">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8 w-full">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 border-b border-slate-100 pb-6">
                 <div>
                     <h2 className="text-2xl font-serif font-bold text-slate-900 flex items-center gap-2">
@@ -70,7 +70,7 @@ export default function ScheduleManager() {
                 </div>
                 <button
                     onClick={handleAddRow}
-                    className="flex items-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-800 transition-all shadow-sm"
+                    className="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-primary-hover transition-colors shadow-sm"
                 >
                     <Plus className="w-4 h-4" />
                     Agregar Horario
@@ -92,15 +92,15 @@ export default function ScheduleManager() {
             ) : (
                 <div className="space-y-4">
                     {schedules.length === 0 ? (
-                        <div className="text-center py-12 border-2 border-dashed border-slate-100 rounded-3xl">
-                            <p className="text-slate-400">No hay horarios configurados. Haz clic en "Agregar Horario".</p>
+                        <div className="text-center py-12 border-2 border-dashed border-slate-200 rounded-xl">
+                            <p className="text-sm text-slate-500">No hay horarios configurados. Haz clic en "Agregar Horario".</p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 gap-4">
                             {schedules.map((item, index) => (
                                 <div key={index} className="group relative grid grid-cols-1 md:grid-cols-3 gap-4 p-5 bg-slate-50 hover:bg-white hover:shadow-md border border-slate-100 hover:border-slate-200 rounded-2xl transition-all">
                                     <div>
-                                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Día</label>
+                                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-2">Día</label>
                                         <input
                                             type="text"
                                             placeholder="Ej: Domingos"
@@ -110,7 +110,7 @@ export default function ScheduleManager() {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Hora</label>
+                                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-2">Hora</label>
                                         <input
                                             type="text"
                                             placeholder="Ej: 11:00 hrs"
@@ -120,7 +120,7 @@ export default function ScheduleManager() {
                                         />
                                     </div>
                                     <div className="relative">
-                                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Servicio</label>
+                                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 mb-2">Servicio</label>
                                         <div className="flex items-center gap-3">
                                             <input
                                                 type="text"
@@ -131,7 +131,8 @@ export default function ScheduleManager() {
                                             />
                                             <button
                                                 onClick={() => handleRemoveRow(index)}
-                                                className="p-2 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors"
+                                                className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors"
+                                                aria-label="Eliminar horario"
                                             >
                                                 <Trash2 className="w-5 h-5" />
                                             </button>
@@ -146,7 +147,7 @@ export default function ScheduleManager() {
                         <button
                             onClick={handleSave}
                             disabled={saving}
-                            className="flex items-center gap-2 bg-primary text-white px-8 py-3.5 rounded-2xl font-bold hover:shadow-lg disabled:opacity-50 transition-all"
+                            className="flex items-center gap-2 bg-primary text-white px-8 py-3.5 rounded-lg font-semibold hover:bg-primary-hover disabled:opacity-50 transition-all shadow-sm"
                         >
                             {saving ? (
                                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>

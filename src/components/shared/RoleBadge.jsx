@@ -16,11 +16,12 @@ export default function RoleBadge({ roleId }) {
         <div className="relative">
             <button
                 onClick={() => setOpen((v) => !v)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded border border-slate-200 bg-slate-50 hover:bg-white hover:border-slate-300 transition-colors text-sm font-semibold text-slate-700 shadow-sm"
+                aria-expanded={open}
+                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
             >
-                <Shield className="w-4 h-4 text-slate-400" />
+                <Shield className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 {roleName}
-                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+                <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
 
             {open && (
@@ -29,24 +30,24 @@ export default function RoleBadge({ roleId }) {
                     <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
 
                     {/* Dropdown */}
-                    <div className="absolute right-0 top-full mt-2 z-50 w-64 bg-white border border-slate-200 shadow-lg">
-                        <div className="px-4 py-3 border-b border-slate-100">
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Rol Asignado</p>
-                            <p className="font-bold text-slate-900 text-sm">{roleName}</p>
+                    <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                        <div className="border-b border-slate-100 px-4 py-3">
+                            <p className="mb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Rol asignado</p>
+                            <p className="text-sm font-semibold text-slate-900">{roleName}</p>
                         </div>
                         <div className="px-4 py-3">
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Permisos Activos</p>
+                            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Permisos activos</p>
                             {permissions.length > 0 ? (
                                 <ul className="space-y-1.5">
                                     {permissions.map((perm) => (
-                                        <li key={perm} className="flex items-center gap-2 text-xs text-slate-700 font-medium">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                        <li key={perm} className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                                             {perm}
                                         </li>
                                     ))}
                                 </ul>
                             ) : (
-                                <p className="text-xs text-slate-400 italic">Sin permisos especiales</p>
+                                <p className="text-xs italic text-slate-500">Sin permisos especiales</p>
                             )}
                         </div>
                     </div>

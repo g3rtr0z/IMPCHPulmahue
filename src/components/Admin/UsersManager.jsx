@@ -188,7 +188,7 @@ export default function UsersManager() {
   });
 
   return (
-    <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-slate-100 pb-6">
         <div>
           <h2 className="text-2xl font-serif font-bold text-slate-900 flex items-center gap-2">
@@ -201,7 +201,7 @@ export default function UsersManager() {
         </div>
         <button
           onClick={() => setShowModal(true)}
-          className="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-primary-hover shadow-sm transition-all focus:ring-2 focus:ring-primary/50 flex items-center gap-2 hover:-translate-y-0.5"
+          className="bg-primary text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-primary-hover shadow-sm transition-colors flex items-center gap-2"
         >
           <UserPlus className="w-5 h-5" />
           Agregar Usuario
@@ -246,31 +246,31 @@ export default function UsersManager() {
           <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
         </div>
       ) : (
-        <div className="overflow-x-auto ring-1 ring-slate-200 rounded-2xl">
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
               <tr>
                 <th
                   scope="col"
-                  className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-slate-900 sm:pl-6"
+                  className="py-3.5 pl-4 pr-3 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 sm:pl-6"
                 >
                   Usuario
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900"
+                  className="px-3 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500"
                 >
                   Rol
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900"
+                  className="px-3 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500"
                 >
                   Estado
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900"
+                  className="px-3 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500"
                 >
                   Acciones
                 </th>
@@ -343,7 +343,8 @@ export default function UsersManager() {
                       <button
                         onClick={() => handleDeleteUserDoc(u.id)}
                         className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
-                        title="Eliminar Acceso"
+                        title="Eliminar acceso"
+                        aria-label="Eliminar acceso"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -359,7 +360,7 @@ export default function UsersManager() {
       {/* Modal for Creating User */}
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6 md:p-8 shadow-2xl relative">
+          <div className="bg-white rounded-2xl w-full max-w-md p-6 md:p-8 shadow-2xl relative">
             <button
               onClick={() => {
                 setShowModal(false);
@@ -455,14 +456,14 @@ export default function UsersManager() {
                     resetForm();
                   }}
                   disabled={formLoading}
-                  className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors shadow-sm disabled:opacity-50"
+                  className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-sm disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={formLoading}
-                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-hover shadow-sm transition-all focus:ring-2 focus:ring-primary/50 flex items-center justify-center gap-2 disabled:opacity-70"
+                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
                 >
                   {formLoading ? "Procesando..." : "Crear Acceso"}
                 </button>

@@ -4,10 +4,7 @@ import {
   getDocs,
   doc,
   setDoc,
-  deleteDoc,
   serverTimestamp,
-  query,
-  orderBy,
 } from "firebase/firestore";
 import { db, firebaseConfig } from "../../firebase";
 import { initializeApp } from "firebase/app";
@@ -51,7 +48,6 @@ export default function MembersManager() {
   const fetchMembers = async () => {
     try {
       setLoading(true);
-      const q = query(collection(db, "miembros"), orderBy("nombre", "asc"));
       const snap = await getDocs(collection(db, "miembros")); // without index for now
       const list = [];
       snap.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
@@ -190,7 +186,7 @@ export default function MembersManager() {
   );
 
   return (
-    <div className="bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/50 p-6 md:p-8">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-slate-100 pb-6">
         <div>
           <h2 className="text-2xl font-serif font-bold text-slate-900 flex items-center gap-2">
@@ -203,7 +199,7 @@ export default function MembersManager() {
         </div>
         <button
           onClick={() => handleOpenModal()}
-          className="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-primary-hover shadow-sm transition-all focus:ring-2 focus:ring-primary/50 flex items-center gap-2 hover:-translate-y-0.5"
+          className="bg-primary text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-primary-hover shadow-sm transition-colors flex items-center gap-2"
         >
           <Plus className="w-5 h-5" />
           Agregar miembro
@@ -229,37 +225,37 @@ export default function MembersManager() {
           <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
         </div>
       ) : (
-        <div className="overflow-x-auto ring-1 ring-slate-200 rounded-2xl">
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
               <tr>
                 <th
                   scope="col"
-                  className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-slate-900 sm:pl-6"
+                  className="py-3.5 pl-4 pr-3 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 sm:pl-6"
                 >
                   Nombre y Contacto
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900"
+                  className="px-3 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500"
                 >
                   Ministerio
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900"
+                  className="px-3 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500"
                 >
                   Fecha de Ingreso
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900"
+                  className="px-3 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500"
                 >
                   Estado
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-3.5 text-right text-sm font-semibold text-slate-900 pr-6"
+                  className="px-3 py-3.5 text-right text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 pr-6"
                 >
                   Acciones
                 </th>
@@ -336,10 +332,11 @@ export default function MembersManager() {
       {/* Form Modal */}
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-8 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl w-full max-w-2xl p-6 md:p-8 shadow-2xl relative my-auto">
+          <div className="bg-white rounded-2xl w-full max-w-2xl p-6 md:p-8 shadow-2xl relative my-auto">
             <button
               onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-50 transition-colors"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-slate-50 transition-colors"
+              aria-label="Cerrar formulario"
             >
               <X className="w-5 h-5" />
             </button>
@@ -494,14 +491,14 @@ export default function MembersManager() {
                   type="button"
                   onClick={() => setShowModal(false)}
                   disabled={formLoading}
-                  className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors shadow-sm disabled:opacity-50"
+                  className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-sm disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={formLoading}
-                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-hover shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
                 >
                   {formLoading ? "Guardando..." : "Guardar Información"}
                 </button>

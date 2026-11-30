@@ -1,5 +1,6 @@
 import { Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { useSectionSnap } from "./hooks/useSectionSnap";
 import Header from "./components/Header/Header.jsx";
 import Hero from "./components/Hero/Hero.jsx";
 import Services from "./components/Services/Services.jsx";
@@ -16,6 +17,8 @@ import PastorDashboard from "./pages/PastorDashboardPage";
 import ComunicacionesDashboard from "./pages/ComunicacionesDashboardPage";
 
 function Home() {
+  useSectionSnap();
+
   return (
     <>
       <Hero />

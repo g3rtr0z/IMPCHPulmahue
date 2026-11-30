@@ -4,25 +4,27 @@ import MinistryCard from './MinistryCard';
 
 export default function Ministries() {
   return (
-    <section id="departamentos" className="py-24 bg-slate-50 border-b border-slate-200">
-      <div className="max-w-[1400px] mx-auto px-8">
-        {/* Encabezado de la Sección */}
-        <div className="text-center mb-16">
-          <span className="text-xs font-semibold tracking-widest text-slate-400 uppercase mb-4 block">
-            Áreas de Trabajo
-          </span>
-          <h2 className="font-sans font-bold text-slate-900 mb-6 text-3xl md:text-4xl tracking-tight leading-tight">
-            Nuestros Departamentos
+    <section
+      id="departamentos"
+      className="py-12 sm:py-16 bg-white border-b border-slate-200/80"
+    >
+      <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10">
+        {/* Encabezado */}
+        <div className="max-w-2xl mx-auto text-center mb-8 sm:mb-10">
+          <div className="section-tag mb-2.5">Organización Eclesiástica</div>
+          <h2 className="font-bold text-2xl sm:text-4xl text-[#1B2A47] mb-2">
+            Cuerpos y Departamentos
           </h2>
-          <p className="text-slate-500 text-lg leading-relaxed max-w-2xl mx-auto">
-            Hay un lugar para ti y toda tu familia para servir y crecer juntos en la obra de Dios.
+          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+            Hay un espacio para usted y cada integrante de su familia para crecer en la fe, compartir
+            en comunidad y servir al Señor.
           </p>
         </div>
 
-        {/* Listado de Departamentos usando el componente reutilizable */}
-        <div className="flex flex-col gap-8">
-          {ministerios.map((m, index) => (
-            <MinistryCard key={m.titulo} m={m} index={index} />
+        {/* Grilla Responsiva */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
+          {ministerios.map((m) => (
+            <MinistryCard key={m.titulo} m={m} />
           ))}
         </div>
       </div>
