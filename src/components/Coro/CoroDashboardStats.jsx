@@ -396,6 +396,28 @@ export default function CoroDashboardStats({ onNavigate }) {
                     />
                   </div>
                 </div>
+
+                {(ultimoEnsayo.devocionalCita ||
+                  ultimoEnsayo.devocional?.cita ||
+                  ultimoEnsayo.devocionalEncargado ||
+                  ultimoEnsayo.devocional?.encargado) && (
+                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200/80 text-xs space-y-1">
+                    <p className="font-bold uppercase tracking-wider text-[#2A5FA0] text-[10px]">
+                      Palabra Devocional del Ensayo
+                    </p>
+                    <p className="font-semibold text-[#1B2A47]">
+                      {ultimoEnsayo.devocionalCita || ultimoEnsayo.devocional?.cita || "Devocional"}
+                      {ultimoEnsayo.devocionalEncargado || ultimoEnsayo.devocional?.encargado
+                        ? ` — ${ultimoEnsayo.devocionalEncargado || ultimoEnsayo.devocional?.encargado}`
+                        : ""}
+                    </p>
+                    {(ultimoEnsayo.devocionalMensaje || ultimoEnsayo.devocional?.mensaje) && (
+                      <p className="text-slate-600 line-clamp-2">
+                        {ultimoEnsayo.devocionalMensaje || ultimoEnsayo.devocional?.mensaje}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="py-8 text-center">

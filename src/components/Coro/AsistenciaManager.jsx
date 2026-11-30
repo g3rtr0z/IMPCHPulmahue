@@ -22,6 +22,8 @@ import {
   History,
   Trash2,
   AlertCircle,
+  BookOpen,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -41,6 +43,9 @@ export default function AsistenciaManager() {
   const [selectedDate, setSelectedDate] = useState(() => getDefaultRehearsalSaturdayISO());
   const [horaEnsayo, setHoraEnsayo] = useState(DEFAULT_REHEARSAL_TIME);
   const [searchTerm, setSearchTerm] = useState("");
+  const [devocionalCita, setDevocionalCita] = useState("");
+  const [devocionalEncargado, setDevocionalEncargado] = useState("");
+  const [devocionalMensaje, setDevocionalMensaje] = useState("");
   const [observaciones, setObservaciones] = useState("");
   const [roster, setRoster] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
@@ -95,6 +100,15 @@ export default function AsistenciaManager() {
         }))
       );
       setHoraEnsayo(existingEnsayo.hora || DEFAULT_REHEARSAL_TIME);
+      setDevocionalCita(
+        existingEnsayo.devocionalCita || existingEnsayo.devocional?.cita || ""
+      );
+      setDevocionalEncargado(
+        existingEnsayo.devocionalEncargado || existingEnsayo.devocional?.encargado || ""
+      );
+      setDevocionalMensaje(
+        existingEnsayo.devocionalMensaje || existingEnsayo.devocional?.mensaje || ""
+      );
       setObservaciones(existingEnsayo.observaciones || "");
       setIsDirty(false);
     } else {
@@ -109,6 +123,9 @@ export default function AsistenciaManager() {
         }));
       setRoster(activos);
       setHoraEnsayo(DEFAULT_REHEARSAL_TIME);
+      setDevocionalCita("");
+      setDevocionalEncargado("");
+      setDevocionalMensaje("");
       setObservaciones("");
       setIsDirty(false);
     }
@@ -164,6 +181,14 @@ export default function AsistenciaManager() {
           diaSemana,
           fechaDisplay,
           titulo: `Ensayo - ${fechaDisplay} (${cleanHora} hrs)`,
+          devocionalCita: devocionalCita.trim(),
+          devocionalEncargado: devocionalEncargado.trim(),
+          devocionalMensaje: devocionalMensaje.trim(),
+          devocional: {
+            cita: devocionalCita.trim(),
+            encargado: devocionalEncargado.trim(),
+            mensaje: devocionalMensaje.trim(),
+          },
           observaciones: observaciones.trim(),
           totalCoristas,
           presentesCount,
@@ -478,41 +503,120 @@ export default function AsistenciaManager() {
           )}
         </div>
 
-        {/* Observaciones opcionales del ensayo y Botón Guardar */}
-        <div className="mt-6 pt-6 border-t border-slate-100 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="flex-1 max-w-xl">
-            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-              Observaciones del ensayo <span className="font-normal text-slate-400">(Opcional)</span>
-            </label>
-            <input
-              type="text"
-              value={observaciones}
-              onChange={(e) => {
-                setObservaciones(e.target.value);
-                setIsDirty(true);
-              }}
-              placeholder="Ej. Ensayo general del sábado 17:30 hrs para los cultos de la semana..."
-              className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-            />
+        {/* Palabra Devocional del Ensayo, Observaciones y Botón Guardar */}
+        <div className="mt-6 pt-6 border-t border-slate-100 space-y-5">
+          <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200/70">
+              <div className="w-8 h-8 rounded-lg bg-[#F1F5FA] flex items-center justify-center text-[#2A5FA0]">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[#1B2A47]">
+                  Palabra Devocional del Ensayo
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Registre el pasaje bíblico, quién compartió la palabra y la enseñanza del ensayo.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+                  Cita Bíblica / Texto
+                </label>
+                <input
+                  type="text"
+                  value={devocionalCita}
+                  onChange={(e) => {
+                    setDevocionalCita(e.target.value);
+                    setIsDirty(true);
+                  }}
+                  placeholder="Ej. Salmos 150:1-6 o Colosenses 3:16"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:border-[#2A5FA0]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+                  Hermano(a) que entregó la Palabra
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    list="coristas-devocional-list"
+                    value={devocionalEncargado}
+                    onChange={(e) => {
+                      setDevocionalEncargado(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    placeholder="Seleccione o escriba el nombre..."
+                    className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:border-[#2A5FA0]"
+                  />
+                  <datalist id="coristas-devocional-list">
+                    {coristas.map((c) => (
+                      <option key={c.id} value={c.nombre} />
+                    ))}
+                  </datalist>
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+                  Resumen / Enseñanza de la Palabra Devocional{" "}
+                  <span className="font-normal text-slate-400">(Opcional)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={devocionalMensaje}
+                  onChange={(e) => {
+                    setDevocionalMensaje(e.target.value);
+                    setIsDirty(true);
+                  }}
+                  placeholder="Breve reflexión o exhortación compartida durante el devocional del ensayo..."
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:border-[#2A5FA0] resize-y"
+                />
+              </div>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSaveAsistencia}
-            disabled={saving || roster.length === 0}
-            className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 shrink-0"
-          >
-            <Save className="w-4 h-4" />
-            <span>
-              {saving
-                ? "Guardando..."
-                : existingEnsayo
-                  ? isDirty
-                    ? "Actualizar Asistencia"
-                    : "Guardar y Confirmar Asistencia"
-                  : "Guardar y Confirmar Asistencia"}
-            </span>
-          </button>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="flex-1 max-w-xl">
+              <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+                Observaciones generales del ensayo{" "}
+                <span className="font-normal text-slate-400">(Opcional)</span>
+              </label>
+              <input
+                type="text"
+                value={observaciones}
+                onChange={(e) => {
+                  setObservaciones(e.target.value);
+                  setIsDirty(true);
+                }}
+                placeholder="Ej. Ensayo general del sábado 17:30 hrs para los cultos de la semana..."
+                className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveAsistencia}
+              disabled={saving || roster.length === 0}
+              className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 shrink-0"
+            >
+              <Save className="w-4 h-4" />
+              <span>
+                {saving
+                  ? "Guardando..."
+                  : existingEnsayo
+                    ? isDirty
+                      ? "Actualizar Asistencia y Devocional"
+                      : "Guardar y Confirmar Asistencia"
+                    : "Guardar y Confirmar Asistencia"}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -554,6 +658,14 @@ export default function AsistenciaManager() {
                     <p className="text-xs text-slate-600 mt-1">
                       {e.presentesCount || 0} presentes de {e.totalCoristas || 0}
                     </p>
+                    {(e.devocionalCita || e.devocional?.cita) && (
+                      <p className="text-[11px] text-[#1B2A47] font-medium mt-1 truncate">
+                        Devocional: {e.devocionalCita || e.devocional?.cita}
+                        {e.devocionalEncargado || e.devocional?.encargado
+                          ? ` (${e.devocionalEncargado || e.devocional?.encargado})`
+                          : ""}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-[#1B2A47]">

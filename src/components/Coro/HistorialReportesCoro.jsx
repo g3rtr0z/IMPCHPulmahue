@@ -402,8 +402,23 @@ export default function HistorialReportesCoro() {
                               {ensayo.hora || DEFAULT_REHEARSAL_TIME} hrs
                             </span>
                           </div>
+                          {(ensayo.devocionalCita ||
+                            ensayo.devocional?.cita ||
+                            ensayo.devocionalEncargado ||
+                            ensayo.devocional?.encargado) && (
+                            <p className="text-xs text-[#2A5FA0] font-semibold mt-1 flex items-center gap-1.5">
+                              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                Palabra Devocional:{" "}
+                                {ensayo.devocionalCita || ensayo.devocional?.cita || "Registrada"}
+                                {ensayo.devocionalEncargado || ensayo.devocional?.encargado
+                                  ? ` · Por ${ensayo.devocionalEncargado || ensayo.devocional?.encargado}`
+                                  : ""}
+                              </span>
+                            </p>
+                          )}
                           {ensayo.observaciones && (
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="text-xs text-slate-500 mt-0.5">
                               {ensayo.observaciones}
                             </p>
                           )}
@@ -440,28 +455,54 @@ export default function HistorialReportesCoro() {
                       </button>
 
                       {isExpanded && (
-                        <div className="p-4 sm:p-5 bg-[#F8FAFC] border-t border-slate-200">
-                          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                            Detalle de asistencia del ensayo
-                          </p>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                            {registros.map((r) => (
-                              <div
-                                key={r.coristaId}
-                                className="flex items-center justify-between px-3 py-2 rounded-lg bg-white border border-slate-200/80 text-xs"
-                              >
-                                <span className="font-medium text-[#1B2A47] truncate">
-                                  {r.nombre}
-                                </span>
-                                <span
-                                  className={`font-semibold ${
-                                    r.presente ? "text-emerald-700" : "text-slate-400"
-                                  }`}
+                        <div className="p-4 sm:p-5 bg-[#F8FAFC] border-t border-slate-200 space-y-4">
+                          {(ensayo.devocionalCita ||
+                            ensayo.devocional?.cita ||
+                            ensayo.devocionalEncargado ||
+                            ensayo.devocional?.encargado ||
+                            ensayo.devocionalMensaje ||
+                            ensayo.devocional?.mensaje) && (
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/90 space-y-1 text-xs">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-[#2A5FA0]">
+                                Palabra Devocional del Ensayo
+                              </p>
+                              <p className="font-semibold text-[#1B2A47]">
+                                {ensayo.devocionalCita || ensayo.devocional?.cita || "Pasaje bíblico"}
+                                {ensayo.devocionalEncargado || ensayo.devocional?.encargado
+                                  ? ` — Entregada por: ${ensayo.devocionalEncargado || ensayo.devocional?.encargado}`
+                                  : ""}
+                              </p>
+                              {(ensayo.devocionalMensaje || ensayo.devocional?.mensaje) && (
+                                <p className="text-slate-600 leading-relaxed pt-0.5">
+                                  {ensayo.devocionalMensaje || ensayo.devocional?.mensaje}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                              Detalle de asistencia del ensayo
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                              {registros.map((r) => (
+                                <div
+                                  key={r.coristaId}
+                                  className="flex items-center justify-between px-3 py-2 rounded-lg bg-white border border-slate-200/80 text-xs"
                                 >
-                                  {r.presente ? "Presente" : "Ausente"}
-                                </span>
-                              </div>
-                            ))}
+                                  <span className="font-medium text-[#1B2A47] truncate">
+                                    {r.nombre}
+                                  </span>
+                                  <span
+                                    className={`font-semibold ${
+                                      r.presente ? "text-emerald-700" : "text-slate-400"
+                                    }`}
+                                  >
+                                    {r.presente ? "Presente" : "Ausente"}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       )}
