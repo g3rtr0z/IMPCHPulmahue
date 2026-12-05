@@ -16,6 +16,7 @@ import {
   Save,
   Eye,
   Edit3,
+  Edit2,
   Plus,
   Trash2,
   RefreshCw,
@@ -30,84 +31,73 @@ import {
   buildTocEntries,
   formatCLP,
 } from "./informeWordBuilder";
+import InformeItemModal from "./InformeItemModal";
+import FormModal from "../shared/FormModal";
+import ConfirmModal from "../shared/ConfirmModal";
 
-const EMPTY_SPIRITUAL = {
-  id: "",
-  titulo: "",
-  fecha: "",
-  hora: "",
-  predicador: "",
-  palabra: "",
-  textoBiblico: "",
-  oracionInicio: "",
-  desarrollo: "",
-  himnos: "",
-  alabanzas: "",
-  participantes: "",
-  oracionTermino: "",
-  observaciones: "",
-};
-
-const EMPTY_MATERIAL = {
-  id: "",
-  nombre: "",
-  fecha: "",
-  descripcion: "",
-  materiales: "",
-  gastos: "",
-  observaciones: "",
-};
-
-const EMPTY_BENEFICIO = {
-  id: "",
-  descripcion: "",
-  fecha: "",
-  monto: "",
-  observaciones: "",
-};
-
-const EMPTY_OFRENDA = {
-  id: "",
-  actividad: "",
-  fecha: "",
-  monto: "",
-  detalle: "",
-};
-
-const EMPTY_GASTO = {
-  id: "",
-  concepto: "",
-  fecha: "",
-  monto: "",
-};
-
-const EMPTY_OTRA_ACTIVIDAD = {
-  id: "",
-  titulo: "",
-  fecha: "por confirmar",
-  hora: "por confirmar",
-  proposito: "",
-  descripcion: "",
-  invitados: "",
-  ordenServicio: "",
-  observaciones: "",
+const TEMPLATES = {
+  actividadesEspirituales: {
+    titulo: "ENSAYO DE CORO – ",
+    fecha: "",
+    hora: "",
+    predicador: "",
+    palabra: "",
+    textoBiblico: "",
+    oracionInicio: "",
+    desarrollo: "",
+    himnos: "",
+    alabanzas: "",
+    participantes: "",
+    oracionTermino: "",
+    observaciones: "",
+  },
+  actividadesMateriales: {
+    nombre: "",
+    fecha: "",
+    descripcion: "",
+    materiales: "",
+    gastos: "",
+    observaciones: "",
+  },
+  beneficios: {
+    descripcion: "",
+    fecha: "",
+    monto: "",
+    observaciones: "",
+  },
+  ofrendas: {
+    actividad: "ENSAYO DE CORO – ",
+    fecha: "",
+    monto: "",
+    detalle: "",
+  },
+  gastosTesoreria: {
+    concepto: "",
+    fecha: "",
+    monto: "",
+  },
+  otrasActividades: {
+    titulo: "",
+    fecha: "por confirmar",
+    hora: "por confirmar",
+    proposito: "",
+    descripcion: "",
+    invitados: "",
+    ordenServicio: "",
+    observaciones: "",
+  },
 };
 
 export default function InformeSemestralGenerator() {
   const currentYear = new Date().getFullYear();
 
-  // Modo: 'editar' | 'vista_previa'
   const [viewMode, setViewMode] = useState("editar");
-
-  // Datos reales desde Firestore (Ensayos y Programaciones de Cultos)
   const [ensayosDB, setEnsayosDB] = useState([]);
   const [programacionesDB, setProgramacionesDB] = useState([]);
 
-  // Rango de fechas para importar desde el sistema
   const [importDesde, setImportDesde] = useState(`${currentYear}-01-01`);
   const [importHasta, setImportHasta] = useState(`${currentYear}-12-31`);
 
-  // Estado general del Informe Semestral
   const [reportData, setReportData] = useState({
     departamento: "CORO INSTRUMENTAL",
     anio: String(currentYear),
@@ -128,11 +118,37 @@ export default function InformeSemestralGenerator() {
     nombreFirmaDerecha: "",
   });
 
+  // Popup unificado para Agregar / Editar elementos en cualquiera de las secciones del informe
+  const [itemModal, setItemModal] = useState({
+    isOpen: false,
+    sectionKey: null,
+    editIndex: null,
+    initialData: null,
+  });
+
+  // Popup para configurar datos generales del informe y firmas
+  const [configModal, setConfigModal] = useState({
+    isOpen: false,
+    form: {},
+    initial: {},
+  });
+
+  // Popup de confirmación para eliminar elementos del informe
+  const [deleteItemConfirm, setDeleteItemConfirm] = useState({
+    isOpen: false,
+    listKey: null,
+    index: null,
+    label: "",
+  });
+
+  const isConfigDirty =
+    configModal.isOpen &&
+    JSON.stringify(configModal.form) !== JSON.stringify(configModal.initial);
+
   const [generating, setGenerating] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
-  // Suscripción a ensayos y programaciones de cultos para vinculación automática
   useEffect(() => {
     const unsubEnsayos = onSnapshot(
       query(collection(db, "coro_ensayos"), orderBy("fecha", "asc")),
@@ -156,7 +172,6 @@ export default function InformeSemestralGenerator() {
     };
   }, []);
 
-  // Cargar último borrador guardado en Firestore si existe
   useEffect(() => {
     async function loadSavedDraft() {
       try {
@@ -180,8 +195,102 @@ export default function InformeSemestralGenerator() {
     setTimeout(() => setFeedback({ type: "", text: "" }), 5000);
   };
 
-  // Vinculación con los datos reales del sitio web (Ensayos, Devocionales, Himnos, Alabanzas, Asistencias)
-  // Sin inventar datos que no estén registrados.
+  // --- Popup handlers ---
+  const openItemModal = (sectionKey, editIndex = null, itemData = null) => {
+    setItemModal({
+      isOpen: true,
+      sectionKey,
+      editIndex,
+      initialData: itemData || { ...TEMPLATES[sectionKey] },
+    });
+  };
+
+  const closeItemModal = () => {
+    setItemModal({
+      isOpen: false,
+      sectionKey: null,
+      editIndex: null,
+      initialData: null,
+    });
+  };
+
+  const handleSaveItemFromModal = (savedForm) => {
+    const { sectionKey, editIndex } = itemModal;
+    if (!sectionKey) return;
+
+    setReportData((prev) => {
+      const currentList = prev[sectionKey] || [];
+      if (editIndex !== null) {
+        return {
+          ...prev,
+          [sectionKey]: currentList.map((item, i) =>
+            i === editIndex ? { ...item, ...savedForm } : item
+          ),
+        };
+      }
+      return {
+        ...prev,
+        [sectionKey]: [
+          ...currentList,
+          { ...savedForm, id: `${sectionKey}_${Date.now()}` },
+        ],
+      };
+    });
+  };
+
+  const openConfigModal = () => {
+    const snapshot = {
+      departamento: reportData.departamento || "CORO INSTRUMENTAL",
+      anio: reportData.anio || String(currentYear),
+      semestre: reportData.semestre || "SEGUNDO SEMESTRE",
+      cargoFirmaIzquierda: reportData.cargoFirmaIzquierda || "TESORERO",
+      nombreFirmaIzquierda: reportData.nombreFirmaIzquierda || "",
+      cargoFirmaDerecha: reportData.cargoFirmaDerecha || "JEFE INSTITUCIÓN",
+      nombreFirmaDerecha: reportData.nombreFirmaDerecha || "",
+    };
+    setConfigModal({
+      isOpen: true,
+      form: snapshot,
+      initial: snapshot,
+    });
+  };
+
+  const handleSaveConfigModal = () => {
+    setReportData((prev) => ({
+      ...prev,
+      ...configModal.form,
+    }));
+    setConfigModal({ isOpen: false, form: {}, initial: {} });
+    showTempFeedback("success", "Datos generales y firmas del informe actualizados.");
+  };
+
+  const removeListItem = (listKey, index) => {
+    const labels = {
+      actividadesEspirituales: "esta actividad espiritual",
+      actividadesMateriales: "esta actividad material",
+      beneficios: "este beneficio",
+      ofrendas: "esta ofrenda",
+      gastosTesoreria: "este gasto de tesorería",
+      otrasActividades: "esta actividad",
+    };
+    setDeleteItemConfirm({
+      isOpen: true,
+      listKey,
+      index,
+      label: labels[listKey] || "este registro",
+    });
+  };
+
+  const confirmRemoveListItem = () => {
+    const { listKey, index } = deleteItemConfirm;
+    if (!listKey || index === null) return;
+    setReportData((prev) => ({
+      ...prev,
+      [listKey]: prev[listKey].filter((_, i) => i !== index),
+    }));
+    setDeleteItemConfirm({ isOpen: false, listKey: null, index: null, label: "" });
+  };
+
   const handleImportFromSystem = () => {
     const filteredEnsayos = ensayosDB.filter((e) => {
       const f = e.fecha || "";
@@ -323,11 +432,10 @@ export default function InformeSemestralGenerator() {
 
     showTempFeedback(
       "success",
-      `Se recuperaron ${filteredEnsayos.length} ensayos y ${filteredCultos.length} programaciones de cultos desde la base de datos. Puede revisar y editar cada registro antes de generar el Word.`
+      `Se recuperaron ${filteredEnsayos.length} ensayos y ${filteredCultos.length} programaciones de cultos desde la base de datos.`
     );
   };
 
-  // Guardar borrador en Firestore
   const handleSaveDraft = async () => {
     setSavingDraft(true);
     try {
@@ -348,7 +456,6 @@ export default function InformeSemestralGenerator() {
     }
   };
 
-  // Generar y descargar el archivo .docx
   const handleGenerateWord = async () => {
     setGenerating(true);
     try {
@@ -368,34 +475,6 @@ export default function InformeSemestralGenerator() {
     }
   };
 
-  // Helpers para manipular arreglos del formulario
-  const addListItem = (listKey, template) => {
-    setReportData((prev) => ({
-      ...prev,
-      [listKey]: [
-        ...(prev[listKey] || []),
-        { ...template, id: `${listKey}_${Date.now()}` },
-      ],
-    }));
-  };
-
-  const updateListItem = (listKey, index, field, value) => {
-    setReportData((prev) => ({
-      ...prev,
-      [listKey]: prev[listKey].map((item, i) =>
-        i === index ? { ...item, [field]: value } : item
-      ),
-    }));
-  };
-
-  const removeListItem = (listKey, index) => {
-    setReportData((prev) => ({
-      ...prev,
-      [listKey]: prev[listKey].filter((_, i) => i !== index),
-    }));
-  };
-
-  // Cálculos automáticos de Tesorería Interna
   const totalOfrendas = useMemo(
     () =>
       (reportData.ofrendas || []).reduce(
@@ -500,11 +579,8 @@ export default function InformeSemestralGenerator() {
       )}
 
       {viewMode === "editar" ? (
-        /* =====================================================================
-           MODO EDICIÓN: FORMULARIO ESTRUCTURADO POR SECCIONES ROMANAS (I a V)
-           ===================================================================== */
         <div className="space-y-6">
-          {/* Bloque de Vinculación con Datos del Sitio Web (Ensayos y Cultos en Firestore) */}
+          {/* Datos Generales y Recuperación */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
               <div>
@@ -513,7 +589,7 @@ export default function InformeSemestralGenerator() {
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Seleccione el período para importar automáticamente los ensayos, devocionales,
-                  himnos, alabanzas y asistencias registradas en la plataforma.
+                  himnos, alabanzas y asistencias registradas.
                 </p>
               </div>
 
@@ -551,53 +627,49 @@ export default function InformeSemestralGenerator() {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1">
-                <label className="block text-xs font-semibold text-[#1B2A47] mb-1">
-                  Nombre del Departamento
-                </label>
-                <input
-                  type="text"
-                  value={reportData.departamento}
-                  onChange={(e) =>
-                    setReportData({ ...reportData, departamento: e.target.value })
-                  }
-                  placeholder="Ej. CORO INSTRUMENTAL / CORO JUVENIL"
-                  className="w-full px-3.5 py-2 text-sm bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-[#F8FAFC] border border-slate-200">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Departamento
+                  </span>
+                  <span className="text-sm font-bold text-[#1B2A47]">
+                    {reportData.departamento || "CORO INSTRUMENTAL"}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Período y Año
+                  </span>
+                  <span className="text-sm font-bold text-[#2A5FA0]">
+                    {reportData.semestre} · {reportData.anio}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Firmas configuradas
+                  </span>
+                  <span className="text-xs font-semibold text-slate-700">
+                    {reportData.cargoFirmaIzquierda || "TESORERO"}
+                    {reportData.nombreFirmaIzquierda
+                      ? ` (${reportData.nombreFirmaIzquierda})`
+                      : ""}{" "}
+                    · {reportData.cargoFirmaDerecha || "JEFE INSTITUCIÓN"}
+                    {reportData.nombreFirmaDerecha
+                      ? ` (${reportData.nombreFirmaDerecha})`
+                      : ""}
+                  </span>
+                </div>
               </div>
 
-              <div className="w-full sm:w-44">
-                <label className="block text-xs font-semibold text-[#1B2A47] mb-1">
-                  Año del Informe
-                </label>
-                <input
-                  type="text"
-                  value={reportData.anio}
-                  onChange={(e) =>
-                    setReportData({ ...reportData, anio: e.target.value })
-                  }
-                  placeholder="Ej. 2026"
-                  className="w-full px-3.5 py-2 text-sm bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-
-              <div className="w-full sm:w-64">
-                <label className="block text-xs font-semibold text-[#1B2A47] mb-1">
-                  Semestre / Período
-                </label>
-                <select
-                  value={reportData.semestre}
-                  onChange={(e) =>
-                    setReportData({ ...reportData, semestre: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                >
-                  <option value="PRIMER SEMESTRE">PRIMER SEMESTRE</option>
-                  <option value="SEGUNDO SEMESTRE">SEGUNDO SEMESTRE</option>
-                  <option value="ANUAL">ANUAL</option>
-                </select>
-              </div>
+              <button
+                type="button"
+                onClick={openConfigModal}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors shrink-0 self-start sm:self-center"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>Configurar informe y firmas</span>
+              </button>
             </div>
           </div>
 
@@ -615,12 +687,7 @@ export default function InformeSemestralGenerator() {
 
               <button
                 type="button"
-                onClick={() =>
-                  addListItem("actividadesEspirituales", {
-                    ...EMPTY_SPIRITUAL,
-                    titulo: "ENSAYO DE CORO – ",
-                  })
-                }
+                onClick={() => openItemModal("actividadesEspirituales")}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors self-start sm:self-auto"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -631,237 +698,51 @@ export default function InformeSemestralGenerator() {
             {reportData.actividadesEspirituales.length === 0 ? (
               <p className="text-xs text-slate-500 py-6 text-center bg-[#F8FAFC] rounded-lg border border-dashed border-slate-200">
                 No hay actividades espirituales agregadas. Pulse «Cargar Ensayos y Cultos del
-                Período» arriba o «Agregar Actividad Espiritual».
+                Período» o «Agregar Actividad Espiritual».
               </p>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 {reportData.actividadesEspirituales.map((act, idx) => (
                   <div
                     key={act.id || idx}
-                    className="p-4 sm:p-5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-3.5"
+                    className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-start justify-between gap-3"
                   >
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#2A5FA0]">
-                        Actividad Espiritual #{idx + 1}
-                      </span>
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-xs sm:text-sm font-bold text-[#1B2A47] truncate">
+                        {idx + 1}. {act.titulo || "Actividad Espiritual"}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {[
+                          act.fecha && `Fecha: ${act.fecha}`,
+                          act.hora && `Hora: ${act.hora}`,
+                          act.predicador && `Resp: ${act.predicador}`,
+                          act.palabra && `Palabra: ${act.palabra}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Sin detalles adicionales"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openItemModal("actividadesEspirituales", idx, act)
+                        }
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-[#1B2A47] hover:bg-white transition-colors"
+                        title="Editar actividad"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() =>
                           removeListItem("actividadesEspirituales", idx)
                         }
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-red-600"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        title="Eliminar actividad"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Quitar</span>
+                        <Trash2 className="w-4 h-4" />
                       </button>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Nombre / Título de la Actividad (Centrado y subrayado en el Word)
-                        </label>
-                        <input
-                          type="text"
-                          value={act.titulo}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "titulo",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. ENSAYO DE CORO – SÁBADO 28 DE NOVIEMBRE"
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-bold"
-                        />
-                      </div>
-
-                      <div className="w-full sm:w-44">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Fecha
-                        </label>
-                        <input
-                          type="text"
-                          value={act.fecha}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "fecha",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. Sábado 28/11/2026"
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-
-                      <div className="w-full sm:w-32">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Hora
-                        </label>
-                        <input
-                          type="text"
-                          value={act.hora}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "hora",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. 17:30"
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Predicador o Responsable (Si corresponde)
-                        </label>
-                        <input
-                          type="text"
-                          value={act.predicador}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "predicador",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Nombre del hermano(a)..."
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Palabra de Dios / Versículo Bíblico
-                        </label>
-                        <input
-                          type="text"
-                          value={act.palabra}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "palabra",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. Salmos 150:6"
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Desarrollo de la actividad / Texto bíblico / Oración inicial
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={act.desarrollo}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "desarrollo",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. Se empieza ensayo de coro con el versículo... Posteriormente se realiza una oración..."
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Oración de término / Observaciones
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={act.observaciones}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "observaciones",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. Para dar término al ensayo se realiza una oración por labios de..."
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Himnos interpretados (Uno por línea, se listarán con viñeta)
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={act.himnos}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "himnos",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. Himno N.º 120 - Sublime Gracia"
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-
-                      <div className="flex-1">
-                        <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                          Alabanzas ensayadas o cantadas (Una por línea, con viñeta)
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={act.alabanzas}
-                          onChange={(e) =>
-                            updateListItem(
-                              "actividadesEspirituales",
-                              idx,
-                              "alabanzas",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Ej. Él es mi padre&#10;Cantare de la mañana más gloriosa"
-                          className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                        Participantes / Asistencia (Opcional)
-                      </label>
-                      <input
-                        type="text"
-                        value={act.participantes}
-                        onChange={(e) =>
-                          updateListItem(
-                            "actividadesEspirituales",
-                            idx,
-                            "participantes",
-                            e.target.value
-                          )
-                        }
-                        placeholder="Ej. 18 coristas presentes de 20 convocados."
-                        className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                      />
                     </div>
                   </div>
                 ))}
@@ -895,7 +776,7 @@ export default function InformeSemestralGenerator() {
               {!reportData.sinActividadesMateriales && (
                 <button
                   type="button"
-                  onClick={() => addListItem("actividadesMateriales", EMPTY_MATERIAL)}
+                  onClick={() => openItemModal("actividadesMateriales")}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -905,103 +786,57 @@ export default function InformeSemestralGenerator() {
             </div>
 
             {!reportData.sinActividadesMateriales && (
-              <div className="space-y-3">
-                {reportData.actividadesMateriales.map((mat, idx) => (
-                  <div
-                    key={mat.id || idx}
-                    className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#2A5FA0]">
-                        Actividad Material #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeListItem("actividadesMateriales", idx)}
-                        className="text-xs text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+              <div className="space-y-2.5">
+                {reportData.actividadesMateriales.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-4">
+                    Sin actividades materiales registradas.
+                  </p>
+                ) : (
+                  reportData.actividadesMateriales.map((mat, idx) => (
+                    <div
+                      key={mat.id || idx}
+                      className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-[#1B2A47] truncate">
+                          {mat.nombre || `Actividad Material #${idx + 1}`}
+                        </p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {[
+                            mat.fecha,
+                            mat.materiales,
+                            Number(mat.gastos) > 0 && `Gastos: ${formatCLP(mat.gastos)}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openItemModal("actividadesMateriales", idx, mat)
+                          }
+                          className="p-1.5 text-slate-500 hover:text-[#1B2A47]"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeListItem("actividadesMateriales", idx)}
+                          className="p-1.5 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <input
-                        type="text"
-                        value={mat.nombre}
-                        onChange={(e) =>
-                          updateListItem(
-                            "actividadesMateriales",
-                            idx,
-                            "nombre",
-                            e.target.value
-                          )
-                        }
-                        placeholder="Nombre de la actividad"
-                        className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                      />
-                      <input
-                        type="text"
-                        value={mat.fecha}
-                        onChange={(e) =>
-                          updateListItem(
-                            "actividadesMateriales",
-                            idx,
-                            "fecha",
-                            e.target.value
-                          )
-                        }
-                        placeholder="Fecha"
-                        className="sm:w-40 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                      />
-                      <input
-                        type="number"
-                        value={mat.gastos}
-                        onChange={(e) =>
-                          updateListItem(
-                            "actividadesMateriales",
-                            idx,
-                            "gastos",
-                            e.target.value
-                          )
-                        }
-                        placeholder="Gastos ($)"
-                        className="sm:w-36 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      value={mat.materiales}
-                      onChange={(e) =>
-                        updateListItem(
-                          "actividadesMateriales",
-                          idx,
-                          "materiales",
-                          e.target.value
-                        )
-                      }
-                      placeholder="Materiales utilizados..."
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                    <textarea
-                      rows={2}
-                      value={mat.descripcion}
-                      onChange={(e) =>
-                        updateListItem(
-                          "actividadesMateriales",
-                          idx,
-                          "descripcion",
-                          e.target.value
-                        )
-                      }
-                      placeholder="Descripción y observaciones..."
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             )}
           </div>
 
-          {/* SECCIÓN III. BENEFICIOS (SÓLO SI CORRESPONDE) */}
+          {/* SECCIÓN III. BENEFICIOS */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
               <div>
@@ -1027,7 +862,7 @@ export default function InformeSemestralGenerator() {
               {reportData.incluirBeneficios !== false && (
                 <button
                   type="button"
-                  onClick={() => addListItem("beneficios", EMPTY_BENEFICIO)}
+                  onClick={() => openItemModal("beneficios")}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1037,47 +872,46 @@ export default function InformeSemestralGenerator() {
             </div>
 
             {reportData.incluirBeneficios !== false &&
-              reportData.beneficios.map((ben, idx) => (
-                <div
-                  key={ben.id || idx}
-                  className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row gap-3 items-start sm:items-center"
-                >
-                  <input
-                    type="text"
-                    value={ben.descripcion}
-                    onChange={(e) =>
-                      updateListItem("beneficios", idx, "descripcion", e.target.value)
-                    }
-                    placeholder="Descripción del beneficio"
-                    className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                  />
-                  <input
-                    type="text"
-                    value={ben.fecha}
-                    onChange={(e) =>
-                      updateListItem("beneficios", idx, "fecha", e.target.value)
-                    }
-                    placeholder="Fecha"
-                    className="sm:w-36 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                  />
-                  <input
-                    type="number"
-                    value={ben.monto}
-                    onChange={(e) =>
-                      updateListItem("beneficios", idx, "monto", e.target.value)
-                    }
-                    placeholder="Monto ($)"
-                    className="sm:w-36 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeListItem("beneficios", idx)}
-                    className="p-2 text-slate-400 hover:text-red-600"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+              reportData.beneficios.length > 0 && (
+                <div className="space-y-2">
+                  {reportData.beneficios.map((ben, idx) => (
+                    <div
+                      key={ben.id || idx}
+                      className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-[#1B2A47] truncate">
+                          {ben.descripcion}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {[
+                            ben.fecha,
+                            Number(ben.monto) > 0 && formatCLP(ben.monto),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openItemModal("beneficios", idx, ben)}
+                          className="p-1.5 text-slate-500 hover:text-[#1B2A47]"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeListItem("beneficios", idx)}
+                          className="p-1.5 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
           </div>
 
           {/* SECCIÓN IV. RESUMEN TESORERÍA INTERNA */}
@@ -1095,12 +929,7 @@ export default function InformeSemestralGenerator() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    addListItem("ofrendas", {
-                      ...EMPTY_OFRENDA,
-                      actividad: "ENSAYO DE CORO – ",
-                    })
-                  }
+                  onClick={() => openItemModal("ofrendas")}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1108,7 +937,7 @@ export default function InformeSemestralGenerator() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => addListItem("gastosTesoreria", EMPTY_GASTO)}
+                  onClick={() => openItemModal("gastosTesoreria")}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F1F5FA] hover:bg-[#1B2A47] text-[#1B2A47] hover:text-white border border-[#2A5FA0]/25 text-xs font-semibold transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1117,95 +946,87 @@ export default function InformeSemestralGenerator() {
               </div>
             </div>
 
-            {/* Listado de Ofrendas */}
-            <div className="space-y-2.5">
+            {/* Ofrendas */}
+            <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-[#2A5FA0]">
                 Ofrendas Recibidas ({reportData.ofrendas.length})
               </p>
-              {reportData.ofrendas.map((ofr, idx) => (
-                <div
-                  key={ofr.id || idx}
-                  className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center"
-                >
-                  <input
-                    type="text"
-                    value={ofr.actividad}
-                    onChange={(e) =>
-                      updateListItem("ofrendas", idx, "actividad", e.target.value)
-                    }
-                    placeholder="Actividad (Ej. ENSAYO DE CORO – 28 DE JUNIO)"
-                    className="flex-1 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                  />
-                  <input
-                    type="number"
-                    value={ofr.monto}
-                    onChange={(e) =>
-                      updateListItem("ofrendas", idx, "monto", e.target.value)
-                    }
-                    placeholder="Monto (Ej. 2000)"
-                    className="sm:w-40 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeListItem("ofrendas", idx)}
-                    className="p-2 text-slate-400 hover:text-red-600 self-end sm:self-center"
+              {reportData.ofrendas.length === 0 ? (
+                <p className="text-xs text-slate-400 py-2">
+                  Sin ofrendas agregadas todavía.
+                </p>
+              ) : (
+                reportData.ofrendas.map((ofr, idx) => (
+                  <div
+                    key={ofr.id || idx}
+                    className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-3"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-[#1B2A47] truncate">
+                        {ofr.actividad}
+                      </p>
+                      <p className="text-xs text-[#2A5FA0] font-semibold">
+                        {formatCLP(ofr.monto)}
+                        {ofr.fecha ? ` · ${ofr.fecha}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openItemModal("ofrendas", idx, ofr)}
+                        className="p-1.5 text-slate-500 hover:text-[#1B2A47]"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeListItem("ofrendas", idx)}
+                        className="p-1.5 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
-            {/* Listado de Gastos (Opcional) */}
+            {/* Gastos */}
             {reportData.gastosTesoreria.length > 0 && (
-              <div className="space-y-2.5 pt-2">
+              <div className="space-y-2 pt-1">
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Gastos Registrados ({reportData.gastosTesoreria.length})
                 </p>
                 {reportData.gastosTesoreria.map((g, idx) => (
                   <div
                     key={g.id || idx}
-                    className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center"
+                    className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-3"
                   >
-                    <input
-                      type="text"
-                      value={g.concepto}
-                      onChange={(e) =>
-                        updateListItem(
-                          "gastosTesoreria",
-                          idx,
-                          "concepto",
-                          e.target.value
-                        )
-                      }
-                      placeholder="Concepto del gasto"
-                      className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                    <input
-                      type="text"
-                      value={g.fecha}
-                      onChange={(e) =>
-                        updateListItem("gastosTesoreria", idx, "fecha", e.target.value)
-                      }
-                      placeholder="Fecha"
-                      className="sm:w-36 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                    <input
-                      type="number"
-                      value={g.monto}
-                      onChange={(e) =>
-                        updateListItem("gastosTesoreria", idx, "monto", e.target.value)
-                      }
-                      placeholder="Monto ($)"
-                      className="sm:w-36 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeListItem("gastosTesoreria", idx)}
-                      className="p-2 text-slate-400 hover:text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-[#1B2A47] truncate">
+                        {g.concepto}
+                      </p>
+                      <p className="text-xs text-slate-600 font-semibold">
+                        {formatCLP(g.monto)}
+                        {g.fecha ? ` · ${g.fecha}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openItemModal("gastosTesoreria", idx, g)}
+                        className="p-1.5 text-slate-500 hover:text-[#1B2A47]"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeListItem("gastosTesoreria", idx)}
+                        className="p-1.5 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1234,22 +1055,21 @@ export default function InformeSemestralGenerator() {
             </div>
           </div>
 
-          {/* SECCIÓN V. OTRAS ACTIVIDADES (SÓLO SI CORRESPONDE) */}
+          {/* SECCIÓN V. OTRAS ACTIVIDADES */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-wider text-[#1B2A47]">
-                  V. OTRAS ACTIVIDADES (SÓLO SI CORRESPONDE)
+                  V. OTRAS ACTIVIDADES ({reportData.otrasActividades.length})
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Actividades adicionales o planificadas por realizarse (con propósito, invitados y
-                  orden del servicio).
+                  Actividades adicionales o planificadas por realizarse.
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => addListItem("otrasActividades", EMPTY_OTRA_ACTIVIDAD)}
+                onClick={() => openItemModal("otrasActividades")}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -1257,189 +1077,84 @@ export default function InformeSemestralGenerator() {
               </button>
             </div>
 
-            <div className="space-y-4">
-              {reportData.otrasActividades.map((ot, idx) => (
-                <div
-                  key={ot.id || idx}
-                  className="p-4 sm:p-5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-[#2A5FA0]">
-                      Otra Actividad #{idx + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeListItem("otrasActividades", idx)}
-                      className="text-xs text-slate-400 hover:text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="text"
-                      value={ot.titulo}
-                      onChange={(e) =>
-                        updateListItem("otrasActividades", idx, "titulo", e.target.value)
-                      }
-                      placeholder="Nombre (Ej. SERVICIO MATINAL DÍA SÁBADO DE ORACIÓN Y ADORACIÓN)"
-                      className="flex-1 px-3 py-2 text-xs font-bold bg-white border border-slate-300 rounded-lg text-[#1B2A47]"
-                    />
-                    <input
-                      type="text"
-                      value={ot.fecha}
-                      onChange={(e) =>
-                        updateListItem("otrasActividades", idx, "fecha", e.target.value)
-                      }
-                      placeholder="Fecha (Ej. por confirmar)"
-                      className="sm:w-40 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                    <input
-                      type="text"
-                      value={ot.hora}
-                      onChange={(e) =>
-                        updateListItem("otrasActividades", idx, "hora", e.target.value)
-                      }
-                      placeholder="Hora (Ej. por confirmar)"
-                      className="sm:w-36 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                  </div>
-
-                  <input
-                    type="text"
-                    value={ot.proposito}
-                    onChange={(e) =>
-                      updateListItem("otrasActividades", idx, "proposito", e.target.value)
-                    }
-                    placeholder="Propósito de la actividad..."
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                  />
-
-                  <textarea
-                    rows={2}
-                    value={ot.descripcion}
-                    onChange={(e) =>
-                      updateListItem("otrasActividades", idx, "descripcion", e.target.value)
-                    }
-                    placeholder="Descripción general..."
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                  />
-
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <div className="flex-1">
-                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                        Participantes o departamentos invitados (Uno por línea)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={ot.invitados}
-                        onChange={(e) =>
-                          updateListItem("otrasActividades", idx, "invitados", e.target.value)
-                        }
-                        placeholder="Ej. Juventud Mixta&#10;Por confirmar"
-                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                      />
+            {reportData.otrasActividades.length > 0 && (
+              <div className="space-y-2.5">
+                {reportData.otrasActividades.map((ot, idx) => (
+                  <div
+                    key={ot.id || idx}
+                    className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-xs sm:text-sm font-bold text-[#1B2A47] truncate">
+                        {ot.titulo || `Otra Actividad #${idx + 1}`}
+                      </p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {[
+                          ot.fecha && `Fecha: ${ot.fecha}`,
+                          ot.hora && `Hora: ${ot.hora}`,
+                          ot.proposito,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
                     </div>
-                    <div className="flex-1">
-                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                        Orden del servicio (REFERENCIA) (Uno por línea, se listará con viñetas)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={ot.ordenServicio}
-                        onChange={(e) =>
-                          updateListItem(
-                            "otrasActividades",
-                            idx,
-                            "ordenServicio",
-                            e.target.value
-                          )
-                        }
-                        placeholder="Ej. Inicio de culto dando las glorias a Dios&#10;Primer himno&#10;Oración..."
-                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                      />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openItemModal("otrasActividades", idx, ot)}
+                        className="p-1.5 text-slate-500 hover:text-[#1B2A47]"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeListItem("otrasActividades", idx)}
+                        className="p-1.5 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* SECCIÓN DE FIRMAS */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#1B2A47] pb-2 border-b border-slate-200">
-              Configuración de Firmas al Final del Documento
-            </h3>
-
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1 space-y-2">
-                <label className="block text-xs font-semibold text-[#1B2A47]">
-                  Cargo Firma Izquierda
-                </label>
-                <input
-                  type="text"
-                  value={reportData.cargoFirmaIzquierda}
-                  onChange={(e) =>
-                    setReportData({
-                      ...reportData,
-                      cargoFirmaIzquierda: e.target.value,
-                    })
-                  }
-                  placeholder="TESORERO"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-[#F8FAFC] border border-slate-300 rounded-lg font-semibold"
-                />
-                <input
-                  type="text"
-                  value={reportData.nombreFirmaIzquierda}
-                  onChange={(e) =>
-                    setReportData({
-                      ...reportData,
-                      nombreFirmaIzquierda: e.target.value,
-                    })
-                  }
-                  placeholder="Nombre del Tesorero (Opcional)"
-                  className="w-full px-3 py-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg"
-                />
-              </div>
-
-              <div className="flex-1 space-y-2">
-                <label className="block text-xs font-semibold text-[#1B2A47]">
-                  Cargo Firma Derecha
-                </label>
-                <input
-                  type="text"
-                  value={reportData.cargoFirmaDerecha}
-                  onChange={(e) =>
-                    setReportData({
-                      ...reportData,
-                      cargoFirmaDerecha: e.target.value,
-                    })
-                  }
-                  placeholder="JEFE INSTITUCIÓN"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-[#F8FAFC] border border-slate-300 rounded-lg font-semibold"
-                />
-                <input
-                  type="text"
-                  value={reportData.nombreFirmaDerecha}
-                  onChange={(e) =>
-                    setReportData({
-                      ...reportData,
-                      nombreFirmaDerecha: e.target.value,
-                    })
-                  }
-                  placeholder="Nombre del Jefe de Coro / Institución (Opcional)"
-                  className="w-full px-3 py-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg"
-                />
-              </div>
+          {/* SECCIÓN DE FIRMAS (Resumen limpio + Popup) */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[#1B2A47]">
+                Firmas al Final del Documento
+              </h3>
+              <p className="text-xs text-slate-600 mt-1">
+                Izquierda:{" "}
+                <strong className="text-[#1B2A47]">
+                  {reportData.cargoFirmaIzquierda || "TESORERO"}
+                </strong>
+                {reportData.nombreFirmaIzquierda
+                  ? ` — ${reportData.nombreFirmaIzquierda}`
+                  : ""}{" "}
+                | Derecha:{" "}
+                <strong className="text-[#1B2A47]">
+                  {reportData.cargoFirmaDerecha || "JEFE INSTITUCIÓN"}
+                </strong>
+                {reportData.nombreFirmaDerecha
+                  ? ` — ${reportData.nombreFirmaDerecha}`
+                  : ""}
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={openConfigModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F1F5FA] hover:bg-[#1B2A47] text-[#1B2A47] hover:text-white text-xs font-semibold transition-colors shrink-0 self-start sm:self-center"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>Editar firmas</span>
+            </button>
           </div>
         </div>
       ) : (
-        /* =====================================================================
-           MODO VISTA PREVIA FIEL AL DOCUMENTO WORD A4 DE REFERENCIA
-           (Blanco y negro formal, tipografía serif Times New Roman, sin tarjetas de colores)
-           ===================================================================== */
+        /* VISTA PREVIA FIEL AL DOCUMENTO WORD A4 DE REFERENCIA */
         <div className="bg-slate-200/70 p-4 sm:p-8 rounded-xl border border-slate-300 overflow-x-auto">
           <div
             className="mx-auto bg-white text-black shadow-xl border border-slate-300 p-8 sm:p-14 max-w-[820px] min-h-[1120px]"
@@ -1728,7 +1443,167 @@ export default function InformeSemestralGenerator() {
           </div>
         </div>
       )}
+
+      {/* Popup para Configurar Datos Iniciales del Informe y Firmas */}
+      <FormModal
+        isOpen={configModal.isOpen}
+        onClose={() => setConfigModal({ isOpen: false, form: {}, initial: {} })}
+        onSubmit={handleSaveConfigModal}
+        title="Configurar Informe y Firmas"
+        description="Defina el departamento, período y cargos responsables para el documento oficial."
+        icon={<FileText className="w-4 h-4 text-white" />}
+        size="lg"
+        isDirty={isConfigDirty}
+        submitLabel="Guardar configuración"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Nombre del Departamento <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={configModal.form.departamento || ""}
+              onChange={(e) =>
+                setConfigModal((prev) => ({
+                  ...prev,
+                  form: { ...prev.form, departamento: e.target.value },
+                }))
+              }
+              placeholder="Ej. CORO INSTRUMENTAL"
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+                Semestre / Período
+              </label>
+              <select
+                value={configModal.form.semestre || "SEGUNDO SEMESTRE"}
+                onChange={(e) =>
+                  setConfigModal((prev) => ({
+                    ...prev,
+                    form: { ...prev.form, semestre: e.target.value },
+                  }))
+                }
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              >
+                <option value="PRIMER SEMESTRE">PRIMER SEMESTRE</option>
+                <option value="SEGUNDO SEMESTRE">SEGUNDO SEMESTRE</option>
+                <option value="ANUAL">ANUAL</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+                Año del Informe <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={configModal.form.anio || ""}
+                onChange={(e) =>
+                  setConfigModal((prev) => ({
+                    ...prev,
+                    form: { ...prev.form, anio: e.target.value },
+                  }))
+                }
+                placeholder="Ej. 2026"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              />
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[#1B2A47]">
+                Firma Izquierda
+              </label>
+              <input
+                type="text"
+                value={configModal.form.cargoFirmaIzquierda || ""}
+                onChange={(e) =>
+                  setConfigModal((prev) => ({
+                    ...prev,
+                    form: { ...prev.form, cargoFirmaIzquierda: e.target.value },
+                  }))
+                }
+                placeholder="TESORERO"
+                className="w-full px-3.5 py-2 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              />
+              <input
+                type="text"
+                value={configModal.form.nombreFirmaIzquierda || ""}
+                onChange={(e) =>
+                  setConfigModal((prev) => ({
+                    ...prev,
+                    form: { ...prev.form, nombreFirmaIzquierda: e.target.value },
+                  }))
+                }
+                placeholder="Nombre del Tesorero (Opcional)"
+                className="w-full px-3.5 py-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[#1B2A47]">
+                Firma Derecha
+              </label>
+              <input
+                type="text"
+                value={configModal.form.cargoFirmaDerecha || ""}
+                onChange={(e) =>
+                  setConfigModal((prev) => ({
+                    ...prev,
+                    form: { ...prev.form, cargoFirmaDerecha: e.target.value },
+                  }))
+                }
+                placeholder="JEFE INSTITUCIÓN"
+                className="w-full px-3.5 py-2 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              />
+              <input
+                type="text"
+                value={configModal.form.nombreFirmaDerecha || ""}
+                onChange={(e) =>
+                  setConfigModal((prev) => ({
+                    ...prev,
+                    form: { ...prev.form, nombreFirmaDerecha: e.target.value },
+                  }))
+                }
+                placeholder="Nombre del Jefe de Institución (Opcional)"
+                className="w-full px-3.5 py-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+              />
+            </div>
+          </div>
+        </div>
+      </FormModal>
+
+      {/* Confirmación para Eliminar Ítem del Informe */}
+      <ConfirmModal
+        isOpen={deleteItemConfirm.isOpen}
+        onClose={() =>
+          setDeleteItemConfirm({ isOpen: false, listKey: null, index: null, label: "" })
+        }
+        onConfirm={confirmRemoveListItem}
+        variant="danger"
+        title="Eliminar registro del informe"
+        message={`¿Estás seguro de que deseas eliminar ${deleteItemConfirm.label} del informe semestral?`}
+        confirmLabel="Eliminar"
+      />
+
+      {/* Popup para Agregar / Editar registros del Informe Semestral */}
+      <InformeItemModal
+        isOpen={itemModal.isOpen}
+        sectionKey={itemModal.sectionKey}
+        initialData={itemModal.initialData}
+        isEditing={itemModal.editIndex !== null}
+        onClose={closeItemModal}
+        onSave={handleSaveItemFromModal}
+      />
     </div>
   );
 }
-

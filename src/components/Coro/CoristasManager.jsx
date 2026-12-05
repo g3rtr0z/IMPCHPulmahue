@@ -24,10 +24,11 @@ import {
   Calendar,
   CreditCard,
   X,
-  Check,
   FileText,
 } from "lucide-react";
 import { formatISOToDisplay } from "./coroUtils";
+import FormModal from "../shared/FormModal";
+import ConfirmModal from "../shared/ConfirmModal";
 
 const EMPTY_FORM = {
   nombre: "",
@@ -61,8 +62,21 @@ export default function CoristasManager() {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
+  const [initialFormData, setInitialFormData] = useState(EMPTY_FORM);
+  const [modalError, setModalError] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
+
+  // ConfirmModal state
+  const [confirmAction, setConfirmAction] = useState({
+    isOpen: false,
+    type: "", // 'delete' | 'toggle'
+    corista: null,
+    loading: false,
+  });
+
+  const isFormDirty =
+    JSON.stringify(formData) !== JSON.stringify(initialFormData);
 
   useEffect(() => {
     const q = query(collection(db, "coro_coristas"), orderBy("nombre", "asc"));
@@ -88,12 +102,13 @@ export default function CoristasManager() {
   const handleOpenNew = () => {
     setEditingId(null);
     setFormData(EMPTY_FORM);
+    setInitialFormData(EMPTY_FORM);
+    setModalError("");
     setShowModal(true);
   };
 
   const handleOpenEdit = (corista) => {
-    setEditingId(corista.id);
-    setFormData({
+    const nextData = {
       nombre: corista.nombre || "",
       rut: corista.rut || "",
       fechaNacimiento: corista.fechaNacimiento || "",
@@ -101,16 +116,23 @@ export default function CoristasManager() {
       telefono: corista.telefono || "",
       observaciones: corista.observaciones || "",
       estado: corista.estado === "inactivo" ? "inactivo" : "activo",
-    });
+    };
+    setEditingId(corista.id);
+    setFormData(nextData);
+    setInitialFormData(nextData);
+    setModalError("");
     setShowModal(true);
   };
 
-  const handleSave = async (e) => {
-    e.preventDefault();
+  const handleSave = async () => {
     const cleanName = formData.nombre.trim();
-    if (!cleanName) return;
+    if (!cleanName) {
+      setModalError("Ingrese el nombre y apellido del corista.");
+      return;
+    }
 
     setSaving(true);
+    setModalError("");
     try {
       const payload = {
         nombre: cleanName,
@@ -135,62 +157,65 @@ export default function CoristasManager() {
       }
       setShowModal(false);
       setFormData(EMPTY_FORM);
+      setInitialFormData(EMPTY_FORM);
       setEditingId(null);
     } catch (err) {
       console.error("Error guardando corista:", err);
-      showTempFeedback("error", "No se pudo guardar la información del corista.");
+      setModalError("No se pudo guardar la información del corista. Intente nuevamente.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleToggleEstado = async (corista) => {
-    const isCurrentlyActive = corista.estado !== "inactivo";
-    const nextEstado = isCurrentlyActive ? "inactivo" : "activo";
-    const actionLabel = isCurrentlyActive ? "desactivar" : "activar";
-
-    if (
-      !window.confirm(
-        `¿Está seguro que desea ${actionLabel} a ${corista.nombre}? ${
-          isCurrentlyActive
-            ? "Los registros históricos de asistencia se mantendrán intactos."
-            : ""
-        }`
-      )
-    ) {
-      return;
-    }
-
-    try {
-      await updateDoc(doc(db, "coro_coristas", corista.id), {
-        estado: nextEstado,
-        updatedAt: serverTimestamp(),
-      });
-      showTempFeedback(
-        "success",
-        `Corista ${isCurrentlyActive ? "desactivado" : "activado"} correctamente.`
-      );
-    } catch (err) {
-      console.error("Error cambiando estado del corista:", err);
-      showTempFeedback("error", "No se pudo cambiar el estado del corista.");
-    }
+  const handleToggleEstado = (corista) => {
+    setConfirmAction({
+      isOpen: true,
+      type: "toggle",
+      corista,
+      loading: false,
+    });
   };
 
-  const handleDelete = async (corista) => {
-    if (
-      !window.confirm(
-        `¿Está seguro de eliminar definitivamente a "${corista.nombre}" de la lista de coristas? (Se recomienda usar "Desactivar" si desea conservar su vínculo con el historial).`
-      )
-    ) {
-      return;
-    }
+  const handleDelete = (corista) => {
+    setConfirmAction({
+      isOpen: true,
+      type: "delete",
+      corista,
+      loading: false,
+    });
+  };
 
+  const executeConfirmAction = async () => {
+    const { type, corista } = confirmAction;
+    if (!corista) return;
+
+    setConfirmAction((prev) => ({ ...prev, loading: true }));
     try {
-      await deleteDoc(doc(db, "coro_coristas", corista.id));
-      showTempFeedback("success", "Corista eliminado de la lista.");
+      if (type === "toggle") {
+        const isCurrentlyActive = corista.estado !== "inactivo";
+        const nextEstado = isCurrentlyActive ? "inactivo" : "activo";
+        await updateDoc(doc(db, "coro_coristas", corista.id), {
+          estado: nextEstado,
+          updatedAt: serverTimestamp(),
+        });
+        showTempFeedback(
+          "success",
+          `Corista ${isCurrentlyActive ? "desactivado" : "activado"} correctamente.`
+        );
+      } else if (type === "delete") {
+        await deleteDoc(doc(db, "coro_coristas", corista.id));
+        showTempFeedback("success", "Corista eliminado de la lista.");
+      }
+      setConfirmAction({ isOpen: false, type: "", corista: null, loading: false });
     } catch (err) {
-      console.error("Error eliminando corista:", err);
-      showTempFeedback("error", "No se pudo eliminar el corista.");
+      console.error("Error en acción sobre corista:", err);
+      showTempFeedback(
+        "error",
+        type === "delete"
+          ? "No se pudo eliminar el corista."
+          : "No se pudo cambiar el estado del corista."
+      );
+      setConfirmAction((prev) => ({ ...prev, loading: false }));
     }
   };
 
@@ -468,151 +493,156 @@ export default function CoristasManager() {
       </div>
 
       {/* Modal Crear / Editar Corista */}
-      {showModal && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6 sm:p-7 shadow-2xl border border-slate-200 relative my-8">
-            <button
-              type="button"
-              onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-              aria-label="Cerrar"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      <FormModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSubmit={handleSave}
+        title={editingId ? "Editar Corista" : "Registrar Nuevo Corista"}
+        description="Complete los datos personales y de contacto del integrante del Coro Instrumental."
+        icon={<UserPlus className="w-4 h-4 text-white" />}
+        size="md"
+        isDirty={isFormDirty}
+        submitting={saving}
+        error={modalError}
+        submitLabel={editingId ? "Guardar cambios" : "Registrar corista"}
+      >
+        <div>
+          <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+            Nombre y Apellido <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            autoFocus
+            value={formData.nombre}
+            onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+            placeholder="Ej. Juan Pérez"
+            className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+          />
+        </div>
 
-            <h3 className="text-xl font-bold text-[#1B2A47] mb-1">
-              {editingId ? "Editar Corista" : "Registrar Nuevo Corista"}
-            </h3>
-            <p className="text-xs text-slate-500 mb-6">
-              Complete los datos personales y de contacto del integrante del Coro Instrumental.
-            </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              RUT <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.rut}
+              onChange={(e) =>
+                setFormData({ ...formData, rut: formatRut(e.target.value) })
+              }
+              placeholder="Ej. 12.345.678-9"
+              maxLength={12}
+              className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
 
-            <form onSubmit={handleSave} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-                  Nombre y Apellido <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.nombre}
-                  onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                  placeholder="Ej. Juan Pérez"
-                  className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-                    RUT <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.rut}
-                    onChange={(e) =>
-                      setFormData({ ...formData, rut: formatRut(e.target.value) })
-                    }
-                    placeholder="Ej. 12.345.678-9"
-                    maxLength={12}
-                    className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-                    Fecha de Nacimiento <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.fechaNacimiento}
-                    onChange={(e) =>
-                      setFormData({ ...formData, fechaNacimiento: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-                  Dirección de Domicilio <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.direccion}
-                  onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
-                  placeholder="Ej. Los Queltehues 1230, Padre Las Casas"
-                  className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-                    Teléfono <span className="font-normal text-slate-400">(Opcional)</span>
-                  </label>
-                  <input
-                    type="tel"
-                    value={formData.telefono}
-                    onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
-                    placeholder="Ej. +56 9 1234 5678"
-                    className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-                    Estado
-                  </label>
-                  <select
-                    value={formData.estado}
-                    onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
-                    className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  >
-                    <option value="activo">Activo</option>
-                    <option value="inactivo">Inactivo</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
-                  Observaciones <span className="font-normal text-slate-400">(Opcional)</span>
-                </label>
-                <textarea
-                  rows={2}
-                  value={formData.observaciones}
-                  onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })}
-                  placeholder="Ej. Instrumento, voz o nota adicional..."
-                  className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0] resize-y"
-                />
-              </div>
-
-              <div className="pt-3 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 py-2.5 text-sm font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 py-2.5 text-sm font-semibold text-white bg-[#1B2A47] hover:bg-[#2A5FA0] rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{saving ? "Guardando..." : "Guardar"}</span>
-                </button>
-              </div>
-            </form>
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Fecha de Nacimiento <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="date"
+              required
+              value={formData.fechaNacimiento}
+              onChange={(e) =>
+                setFormData({ ...formData, fechaNacimiento: e.target.value })
+              }
+              className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
           </div>
         </div>
-      )}
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+            Dirección de Domicilio <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            value={formData.direccion}
+            onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
+            placeholder="Ej. Los Queltehues 1230, Padre Las Casas"
+            className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Teléfono <span className="font-normal text-slate-400">(Opcional)</span>
+            </label>
+            <input
+              type="tel"
+              value={formData.telefono}
+              onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
+              placeholder="Ej. +56 9 1234 5678"
+              className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Estado
+            </label>
+            <select
+              value={formData.estado}
+              onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
+              className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            >
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+            Observaciones <span className="font-normal text-slate-400">(Opcional)</span>
+          </label>
+          <textarea
+            rows={2}
+            value={formData.observaciones}
+            onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })}
+            placeholder="Ej. Instrumento, voz o nota adicional..."
+            className="w-full px-4 py-2.5 text-sm bg-[#F8FAFC] border border-slate-200 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0] resize-y"
+          />
+        </div>
+      </FormModal>
+
+      {/* Confirmación para Eliminar o Cambiar Estado */}
+      <ConfirmModal
+        isOpen={confirmAction.isOpen}
+        onClose={() =>
+          setConfirmAction({ isOpen: false, type: "", corista: null, loading: false })
+        }
+        onConfirm={executeConfirmAction}
+        loading={confirmAction.loading}
+        variant={confirmAction.type === "delete" ? "danger" : "warning"}
+        title={
+          confirmAction.type === "delete"
+            ? "Eliminar corista"
+            : confirmAction.corista?.estado !== "inactivo"
+              ? "Desactivar corista"
+              : "Activar corista"
+        }
+        message={
+          confirmAction.type === "delete"
+            ? `¿Estás seguro de que deseas eliminar definitivamente a "${confirmAction.corista?.nombre}" de la lista de coristas? Se recomienda usar "Desactivar" si deseas conservar su vínculo con el historial.`
+            : confirmAction.corista?.estado !== "inactivo"
+              ? `¿Deseas desactivar a "${confirmAction.corista?.nombre}"? Los registros históricos de asistencia se mantendrán intactos.`
+              : `¿Deseas reactivar a "${confirmAction.corista?.nombre}" en la lista del coro?`
+        }
+        confirmLabel={
+          confirmAction.type === "delete"
+            ? "Eliminar corista"
+            : confirmAction.corista?.estado !== "inactivo"
+              ? "Desactivar"
+              : "Activar"
+        }
+      />
     </div>
   );
 }

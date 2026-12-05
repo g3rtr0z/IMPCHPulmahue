@@ -12,7 +12,6 @@ import {
 import { db } from "../../firebase";
 import {
   Calendar,
-  Clock,
   Check,
   Save,
   Trash2,
@@ -34,6 +33,9 @@ import {
   getDayNameFromISO,
   formatFullDateLabel,
 } from "./coroUtils";
+import CancionModal from "./CancionModal";
+import FormModal from "../shared/FormModal";
+import ConfirmModal from "../shared/ConfirmModal";
 
 export default function AsistenciaManager() {
   const [coristas, setCoristas] = useState([]);
@@ -41,7 +43,7 @@ export default function AsistenciaManager() {
   const [programaciones, setProgramaciones] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Estado para Crear Nuevo Ensayo (Modal / Panel)
+  // Estado para Crear Nuevo Ensayo (Modal)
   const [showNewEnsayoCreator, setShowNewEnsayoCreator] = useState(false);
   const [newFecha, setNewFecha] = useState(() => getDefaultRehearsalSaturdayISO());
   const [newHora, setNewHora] = useState(DEFAULT_REHEARSAL_TIME);
@@ -51,25 +53,51 @@ export default function AsistenciaManager() {
   const [newObservaciones, setNewObservaciones] = useState("");
   const [newHimnos, setNewHimnos] = useState([]);
   const [newAlabanzas, setNewAlabanzas] = useState([]);
-
-  // Inputs temporales para himnos y alabanzas en el creador de nuevo ensayo
-  const [newHNum, setNewHNum] = useState("");
-  const [newHTitulo, setNewHTitulo] = useState("");
-  const [newHObs, setNewHObs] = useState("");
-  const [editingNewHIdx, setEditingNewHIdx] = useState(null);
-
-  const [newATitulo, setNewATitulo] = useState("");
-  const [newAResp, setNewAResp] = useState("");
-  const [newAObs, setNewAObs] = useState("");
-  const [editingNewAIdx, setEditingNewAIdx] = useState(null);
-
+  const [newEnsayoError, setNewEnsayoError] = useState("");
   const [creatingEnsayo, setCreatingEnsayo] = useState(false);
+
+  // Estado del Popup para Editar Datos Generales y Devocional de un Ensayo
+  const [devModal, setDevModal] = useState({
+    isOpen: false,
+    ensayo: null,
+    form: { tipoEnsayo: "", hora: "", devEncargado: "", devTema: "", observaciones: "" },
+    initial: { tipoEnsayo: "", hora: "", devEncargado: "", devTema: "", observaciones: "" },
+  });
+
+  // Estado del Popup de Confirmación para Eliminar Ensayo
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    isOpen: false,
+    ensayo: null,
+    loading: false,
+  });
 
   // Acordeón de ensayos (inicia contraído)
   const [openIds, setOpenIds] = useState({});
   // Borradores por ensayo desplegado
   const [drafts, setDrafts] = useState({});
   const [savingEnsayoId, setSavingEnsayoId] = useState(null);
+
+  const isNewEnsayoDirty =
+    newTipoEnsayo !== "Ensayo general" ||
+    newHora !== DEFAULT_REHEARSAL_TIME ||
+    Boolean(newDevEncargado.trim()) ||
+    Boolean(newDevTema.trim()) ||
+    Boolean(newObservaciones.trim()) ||
+    newHimnos.length > 0 ||
+    newAlabanzas.length > 0;
+
+  const isDevModalDirty =
+    JSON.stringify(devModal.form) !== JSON.stringify(devModal.initial);
+
+  // Estado del Popup para Agregar / Editar Himno o Alabanza Especial
+  // target: 'new' (en Crear Nuevo Ensayo) o el objeto `ensayo` correspondiente
+  const [songModal, setSongModal] = useState({
+    isOpen: false,
+    target: null,
+    type: "himno", // 'himno' | 'alabanza'
+    editIndex: null,
+    initialData: null,
+  });
 
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
@@ -158,15 +186,6 @@ export default function AsistenciaManager() {
       alabanzas: Array.isArray(ensayo.alabanzas)
         ? ensayo.alabanzas.map((a) => ({ ...a }))
         : [],
-      // Inputs temporales para agregar/editar canciones dentro del ensayo desplegado
-      tempHNum: "",
-      tempHTitulo: "",
-      tempHObs: "",
-      editingHIdx: null,
-      tempATitulo: "",
-      tempAResp: "",
-      tempAObs: "",
-      editingAIdx: null,
       registros: initialRegistros,
       searchTerm: "",
       dirty: false,
@@ -187,163 +206,164 @@ export default function AsistenciaManager() {
     setNewObservaciones("");
     setNewHimnos([]);
     setNewAlabanzas([]);
-    setNewHNum("");
-    setNewHTitulo("");
-    setNewHObs("");
-    setEditingNewHIdx(null);
-    setNewATitulo("");
-    setNewAResp("");
-    setNewAObs("");
-    setEditingNewAIdx(null);
+    setNewEnsayoError("");
   };
 
-  // --- Gestión de Himnos y Alabanzas en el formulario "Crear Nuevo Ensayo" ---
-  const handleAddOrUpdateNewHimno = () => {
-    const cleanNum = newHNum.trim();
-    const cleanTit = newHTitulo.trim();
-    const cleanObs = newHObs.trim();
-    if (!cleanTit && !cleanNum) return;
-
-    const item = {
-      id: `eh_${Date.now()}_${newHimnos.length}`,
-      numero: cleanNum,
-      titulo: cleanTit || `Himno N.º ${cleanNum}`,
-      observaciones: cleanObs,
+  const openDevModal = (ensayo) => {
+    const fechaKey = ensayo.fecha;
+    const current = drafts[fechaKey] || extractDraftFromEnsayo(ensayo);
+    const snapshot = {
+      tipoEnsayo: current.tipoEnsayo || "Ensayo general",
+      hora: current.hora || DEFAULT_REHEARSAL_TIME,
+      devEncargado: current.devEncargado || "",
+      devTema: current.devTema || "",
+      observaciones: current.observaciones || "",
     };
-
-    if (editingNewHIdx !== null) {
-      setNewHimnos((prev) =>
-        prev.map((h, i) => (i === editingNewHIdx ? { ...item, id: h.id } : h))
-      );
-      setEditingNewHIdx(null);
-    } else {
-      setNewHimnos((prev) => [...prev, item]);
-    }
-    setNewHNum("");
-    setNewHTitulo("");
-    setNewHObs("");
+    setDevModal({
+      isOpen: true,
+      ensayo,
+      form: snapshot,
+      initial: snapshot,
+    });
   };
 
-  const handleEditNewHimno = (idx) => {
-    const h = newHimnos[idx];
-    if (!h) return;
-    setNewHNum(h.numero || "");
-    setNewHTitulo(h.titulo || "");
-    setNewHObs(h.observaciones || "");
-    setEditingNewHIdx(idx);
+  const handleSaveDevModal = () => {
+    if (!devModal.ensayo) return;
+    handleUpdateDraft(devModal.ensayo, {
+      tipoEnsayo: devModal.form.tipoEnsayo,
+      hora: devModal.form.hora,
+      devEncargado: devModal.form.devEncargado,
+      devTema: devModal.form.devTema,
+      observaciones: devModal.form.observaciones,
+    });
+    setDevModal({
+      isOpen: false,
+      ensayo: null,
+      form: { tipoEnsayo: "", hora: "", devEncargado: "", devTema: "", observaciones: "" },
+      initial: { tipoEnsayo: "", hora: "", devEncargado: "", devTema: "", observaciones: "" },
+    });
+  };
+
+  // --- Popup unificado para Himnos y Alabanzas ---
+  const openSongModal = (target, type, editIndex = null, initialData = null) => {
+    setSongModal({
+      isOpen: true,
+      target,
+      type,
+      editIndex,
+      initialData,
+    });
+  };
+
+  const closeSongModal = () => {
+    setSongModal({
+      isOpen: false,
+      target: null,
+      type: "himno",
+      editIndex: null,
+      initialData: null,
+    });
+  };
+
+  const handleSaveSongFromModal = (data) => {
+    const { target, type, editIndex } = songModal;
+    const isHimno = type === "himno";
+
+    if (target === "new") {
+      if (isHimno) {
+        if (editIndex !== null) {
+          setNewHimnos((prev) =>
+            prev.map((h, i) => (i === editIndex ? { ...h, ...data } : h))
+          );
+        } else {
+          setNewHimnos((prev) => [
+            ...prev,
+            { id: `eh_${Date.now()}_${prev.length}`, ...data },
+          ]);
+        }
+      } else {
+        if (editIndex !== null) {
+          setNewAlabanzas((prev) =>
+            prev.map((a, i) => (i === editIndex ? { ...a, ...data } : a))
+          );
+        } else {
+          setNewAlabanzas((prev) => [
+            ...prev,
+            { id: `ea_${Date.now()}_${prev.length}`, ...data },
+          ]);
+        }
+      }
+      return;
+    }
+
+    // Target es un ensayo desplegado del acordeón
+    if (target && target.fecha) {
+      const fechaKey = target.fecha;
+      const currentDraft = drafts[fechaKey] || extractDraftFromEnsayo(target);
+      if (isHimno) {
+        const nextHimnos =
+          editIndex !== null
+            ? currentDraft.himnos.map((h, i) =>
+                i === editIndex ? { ...h, ...data } : h
+              )
+            : [
+                ...currentDraft.himnos,
+                { id: `eh_${Date.now()}_${currentDraft.himnos.length}`, ...data },
+              ];
+        handleUpdateDraft(target, { himnos: nextHimnos });
+      } else {
+        const nextAlabanzas =
+          editIndex !== null
+            ? currentDraft.alabanzas.map((a, i) =>
+                i === editIndex ? { ...a, ...data } : a
+              )
+            : [
+                ...currentDraft.alabanzas,
+                {
+                  id: `ea_${Date.now()}_${currentDraft.alabanzas.length}`,
+                  ...data,
+                },
+              ];
+        handleUpdateDraft(target, { alabanzas: nextAlabanzas });
+      }
+    }
   };
 
   const handleRemoveNewHimno = (idx) => {
     setNewHimnos((prev) => prev.filter((_, i) => i !== idx));
-    if (editingNewHIdx === idx) {
-      setEditingNewHIdx(null);
-      setNewHNum("");
-      setNewHTitulo("");
-      setNewHObs("");
-    }
-  };
-
-  const handleAddOrUpdateNewAlabanza = () => {
-    const cleanTit = newATitulo.trim();
-    const cleanResp = newAResp.trim();
-    const cleanObs = newAObs.trim();
-    if (!cleanTit) return;
-
-    const item = {
-      id: `ea_${Date.now()}_${newAlabanzas.length}`,
-      titulo: cleanTit,
-      responsable: cleanResp,
-      observaciones: cleanObs,
-    };
-
-    if (editingNewAIdx !== null) {
-      setNewAlabanzas((prev) =>
-        prev.map((a, i) => (i === editingNewAIdx ? { ...item, id: a.id } : a))
-      );
-      setEditingNewAIdx(null);
-    } else {
-      setNewAlabanzas((prev) => [...prev, item]);
-    }
-    setNewATitulo("");
-    setNewAResp("");
-    setNewAObs("");
-  };
-
-  const handleEditNewAlabanza = (idx) => {
-    const a = newAlabanzas[idx];
-    if (!a) return;
-    setNewATitulo(a.titulo || "");
-    setNewAResp(a.responsable || "");
-    setNewAObs(a.observaciones || "");
-    setEditingNewAIdx(idx);
   };
 
   const handleRemoveNewAlabanza = (idx) => {
     setNewAlabanzas((prev) => prev.filter((_, i) => i !== idx));
-    if (editingNewAIdx === idx) {
-      setEditingNewAIdx(null);
-      setNewATitulo("");
-      setNewAResp("");
-      setNewAObs("");
-    }
   };
 
   // Crear nuevo ensayo con su planificación musical y devocional
-  const handleCreateNewEnsayo = async (e) => {
-    e.preventDefault();
+  const handleCreateNewEnsayo = async () => {
     if (!newFecha) {
-      showTempFeedback("error", "Seleccione una fecha para el nuevo ensayo.");
+      setNewEnsayoError("Seleccione una fecha para el nuevo ensayo.");
       return;
     }
 
     const duplicate = ensayos.find((item) => item.fecha === newFecha);
     if (duplicate) {
-      showTempFeedback(
-        "error",
+      setNewEnsayoError(
         `Ya existe un ensayo registrado para el ${formatFullDateLabel(
           newFecha
         )}. No se permiten dos ensayos en la misma fecha.`
       );
-      setDrafts((prev) => ({
-        ...prev,
-        [newFecha]: prev[newFecha] || extractDraftFromEnsayo(duplicate),
-      }));
-      setOpenIds((prev) => ({ ...prev, [newFecha]: true }));
-      setShowNewEnsayoCreator(false);
       return;
     }
 
     const baseRegistros = buildActiveRoster();
     if (baseRegistros.length === 0) {
-      showTempFeedback(
-        "error",
+      setNewEnsayoError(
         "No hay coristas activos registrados. Agregue coristas en «Mis Coristas» primero."
       );
       return;
     }
 
-    // Incluir cualquier himno o alabanza que haya quedado escrito en los inputs sin pulsar '+'
-    const finalHimnos = [...newHimnos];
-    if (newHTitulo.trim() || newHNum.trim()) {
-      finalHimnos.push({
-        id: `eh_${Date.now()}`,
-        numero: newHNum.trim(),
-        titulo: newHTitulo.trim() || `Himno N.º ${newHNum.trim()}`,
-        observaciones: newHObs.trim(),
-      });
-    }
-
-    const finalAlabanzas = [...newAlabanzas];
-    if (newATitulo.trim()) {
-      finalAlabanzas.push({
-        id: `ea_${Date.now()}`,
-        titulo: newATitulo.trim(),
-        responsable: newAResp.trim(),
-        observaciones: newAObs.trim(),
-      });
-    }
-
     setCreatingEnsayo(true);
+    setNewEnsayoError("");
     try {
       const diaSemana = getDayNameFromISO(newFecha);
       const fechaDisplay = formatFullDateLabel(newFecha);
@@ -373,8 +393,8 @@ export default function AsistenciaManager() {
           observaciones: cleanObs,
           mensaje: cleanObs,
         },
-        himnos: finalHimnos.map((h, i) => ({ ...h, orden: i + 1 })),
-        alabanzas: finalAlabanzas.map((a, i) => ({ ...a, orden: i + 1 })),
+        himnos: newHimnos.map((h, i) => ({ ...h, orden: i + 1 })),
+        alabanzas: newAlabanzas.map((a, i) => ({ ...a, orden: i + 1 })),
         observaciones: cleanObs,
         totalCoristas,
         presentesCount: 0,
@@ -401,7 +421,7 @@ export default function AsistenciaManager() {
       );
     } catch (err) {
       console.error("Error creando ensayo:", err);
-      showTempFeedback("error", "Ocurrió un error al crear el nuevo ensayo.");
+      setNewEnsayoError("Ocurrió un error al crear el nuevo ensayo. Intente nuevamente.");
     } finally {
       setCreatingEnsayo(false);
     }
@@ -441,115 +461,12 @@ export default function AsistenciaManager() {
     }));
   };
 
-  // Agregar o editar Himno dentro de un ensayo desplegado
-  const handleAddOrUpdateDraftHimno = (ensayo) => {
-    const fechaKey = ensayo.fecha;
-    const currentDraft = drafts[fechaKey] || extractDraftFromEnsayo(ensayo);
-    const cleanNum = (currentDraft.tempHNum || "").trim();
-    const cleanTit = (currentDraft.tempHTitulo || "").trim();
-    const cleanObs = (currentDraft.tempHObs || "").trim();
-    if (!cleanTit && !cleanNum) return;
-
-    const item = {
-      id: `eh_${Date.now()}_${currentDraft.himnos.length}`,
-      numero: cleanNum,
-      titulo: cleanTit || `Himno N.º ${cleanNum}`,
-      observaciones: cleanObs,
-    };
-
-    const nextHimnos =
-      currentDraft.editingHIdx !== null
-        ? currentDraft.himnos.map((h, i) =>
-            i === currentDraft.editingHIdx ? { ...item, id: h.id } : h
-          )
-        : [...currentDraft.himnos, item];
-
-    handleUpdateDraft(ensayo, {
-      himnos: nextHimnos,
-      tempHNum: "",
-      tempHTitulo: "",
-      tempHObs: "",
-      editingHIdx: null,
-    });
-  };
-
-  const handleEditDraftHimno = (ensayo, idx) => {
-    const fechaKey = ensayo.fecha;
-    const currentDraft = drafts[fechaKey] || extractDraftFromEnsayo(ensayo);
-    const h = currentDraft.himnos[idx];
-    if (!h) return;
-
-    handleUpdateDraft(
-      ensayo,
-      {
-        tempHNum: h.numero || "",
-        tempHTitulo: h.titulo || "",
-        tempHObs: h.observaciones || "",
-        editingHIdx: idx,
-      },
-      false
-    );
-  };
-
   const handleRemoveDraftHimno = (ensayo, idx) => {
     const fechaKey = ensayo.fecha;
     const currentDraft = drafts[fechaKey] || extractDraftFromEnsayo(ensayo);
     handleUpdateDraft(ensayo, {
       himnos: currentDraft.himnos.filter((_, i) => i !== idx),
-      ...(currentDraft.editingHIdx === idx
-        ? { tempHNum: "", tempHTitulo: "", tempHObs: "", editingHIdx: null }
-        : {}),
     });
-  };
-
-  // Agregar o editar Alabanza Especial dentro de un ensayo desplegado
-  const handleAddOrUpdateDraftAlabanza = (ensayo) => {
-    const fechaKey = ensayo.fecha;
-    const currentDraft = drafts[fechaKey] || extractDraftFromEnsayo(ensayo);
-    const cleanTit = (currentDraft.tempATitulo || "").trim();
-    const cleanResp = (currentDraft.tempAResp || "").trim();
-    const cleanObs = (currentDraft.tempAObs || "").trim();
-    if (!cleanTit) return;
-
-    const item = {
-      id: `ea_${Date.now()}_${currentDraft.alabanzas.length}`,
-      titulo: cleanTit,
-      responsable: cleanResp,
-      observaciones: cleanObs,
-    };
-
-    const nextAlabanzas =
-      currentDraft.editingAIdx !== null
-        ? currentDraft.alabanzas.map((a, i) =>
-            i === currentDraft.editingAIdx ? { ...item, id: a.id } : a
-          )
-        : [...currentDraft.alabanzas, item];
-
-    handleUpdateDraft(ensayo, {
-      alabanzas: nextAlabanzas,
-      tempATitulo: "",
-      tempAResp: "",
-      tempAObs: "",
-      editingAIdx: null,
-    });
-  };
-
-  const handleEditDraftAlabanza = (ensayo, idx) => {
-    const fechaKey = ensayo.fecha;
-    const currentDraft = drafts[fechaKey] || extractDraftFromEnsayo(ensayo);
-    const a = currentDraft.alabanzas[idx];
-    if (!a) return;
-
-    handleUpdateDraft(
-      ensayo,
-      {
-        tempATitulo: a.titulo || "",
-        tempAResp: a.responsable || "",
-        tempAObs: a.observaciones || "",
-        editingAIdx: idx,
-      },
-      false
-    );
   };
 
   const handleRemoveDraftAlabanza = (ensayo, idx) => {
@@ -557,9 +474,6 @@ export default function AsistenciaManager() {
     const currentDraft = drafts[fechaKey] || extractDraftFromEnsayo(ensayo);
     handleUpdateDraft(ensayo, {
       alabanzas: currentDraft.alabanzas.filter((_, i) => i !== idx),
-      ...(currentDraft.editingAIdx === idx
-        ? { tempATitulo: "", tempAResp: "", tempAObs: "", editingAIdx: null }
-        : {}),
     });
   };
 
@@ -588,28 +502,8 @@ export default function AsistenciaManager() {
       return;
     }
 
-    // Si quedó algún himno o alabanza pendiente en los inputs de ese ensayo, lo agregamos
     const finalHimnos = [...(currentDraft.himnos || [])];
-    if ((currentDraft.tempHTitulo || "").trim() || (currentDraft.tempHNum || "").trim()) {
-      finalHimnos.push({
-        id: `eh_${Date.now()}`,
-        numero: (currentDraft.tempHNum || "").trim(),
-        titulo:
-          (currentDraft.tempHTitulo || "").trim() ||
-          `Himno N.º ${(currentDraft.tempHNum || "").trim()}`,
-        observaciones: (currentDraft.tempHObs || "").trim(),
-      });
-    }
-
     const finalAlabanzas = [...(currentDraft.alabanzas || [])];
-    if ((currentDraft.tempATitulo || "").trim()) {
-      finalAlabanzas.push({
-        id: `ea_${Date.now()}`,
-        titulo: (currentDraft.tempATitulo || "").trim(),
-        responsable: (currentDraft.tempAResp || "").trim(),
-        observaciones: (currentDraft.tempAObs || "").trim(),
-      });
-    }
 
     setSavingEnsayoId(fechaKey);
     try {
@@ -662,14 +556,6 @@ export default function AsistenciaManager() {
           ...currentDraft,
           himnos: finalHimnos,
           alabanzas: finalAlabanzas,
-          tempHNum: "",
-          tempHTitulo: "",
-          tempHObs: "",
-          editingHIdx: null,
-          tempATitulo: "",
-          tempAResp: "",
-          tempAObs: "",
-          editingAIdx: null,
           registros: registrosToSave,
           dirty: false,
         },
@@ -687,15 +573,14 @@ export default function AsistenciaManager() {
     }
   };
 
-  const handleDeleteEnsayo = async (ensayo) => {
-    if (
-      !window.confirm(
-        `¿Está seguro de eliminar el ensayo del ${formatFullDateLabel(ensayo.fecha)}?`
-      )
-    ) {
-      return;
-    }
+  const handleDeleteEnsayo = (ensayo) => {
+    setDeleteConfirm({ isOpen: true, ensayo, loading: false });
+  };
 
+  const executeDeleteEnsayo = async () => {
+    const ensayo = deleteConfirm.ensayo;
+    if (!ensayo) return;
+    setDeleteConfirm((prev) => ({ ...prev, loading: true }));
     try {
       await deleteDoc(doc(db, "coro_ensayos", ensayo.fecha));
       setOpenIds((prev) => {
@@ -708,14 +593,15 @@ export default function AsistenciaManager() {
         delete next[ensayo.fecha];
         return next;
       });
+      setDeleteConfirm({ isOpen: false, ensayo: null, loading: false });
       showTempFeedback("success", "Ensayo eliminado del historial.");
     } catch (err) {
       console.error("Error eliminando ensayo:", err);
       showTempFeedback("error", "No se pudo eliminar el ensayo.");
+      setDeleteConfirm((prev) => ({ ...prev, loading: false }));
     }
   };
 
-  // Obtiene los cultos vinculados a un ensayo específico (1 o varios cultos)
   const getLinkedCultosForEnsayo = (ensayo) => {
     const fechaKey = ensayo.fecha;
     return programaciones.filter(
@@ -747,356 +633,16 @@ export default function AsistenciaManager() {
 
           <button
             type="button"
-            onClick={() => setShowNewEnsayoCreator((prev) => !prev)}
+            onClick={() => {
+              resetNewEnsayoForm();
+              setShowNewEnsayoCreator(true);
+            }}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold tracking-wide transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Crear Nuevo Ensayo</span>
           </button>
         </div>
-
-        {/* Formulario completo para Crear Nuevo Ensayo (Fecha, Tipo, Devocional, Himnos, Alabanzas, Observaciones) */}
-        {showNewEnsayoCreator && (
-          <form
-            onSubmit={handleCreateNewEnsayo}
-            className="p-6 bg-[#F8FAFC] border-t border-slate-200 space-y-6"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#2A5FA0]">
-                  Apertura de Ensayo y Planificación Musical
-                </span>
-                <h3 className="text-base font-bold text-[#1B2A47]">
-                  Nuevo Ensayo — {formatFullDateLabel(newFecha)}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowNewEnsayoCreator(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* 1. Datos Generales y Devocional */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Fecha del Ensayo <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={newFecha}
-                  onChange={(e) => setNewFecha(e.target.value)}
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-semibold focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Hora
-                </label>
-                <input
-                  type="time"
-                  value={newHora}
-                  onChange={(e) => setNewHora(e.target.value)}
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-semibold focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Tipo de Ensayo <span className="font-normal text-slate-400">(Opcional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={newTipoEnsayo}
-                  onChange={(e) => setNewTipoEnsayo(e.target.value)}
-                  placeholder="Ej. Ensayo general"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Responsable del Devocional
-                </label>
-                <input
-                  type="text"
-                  list="coristas-new-ensayo"
-                  value={newDevEncargado}
-                  onChange={(e) => setNewDevEncargado(e.target.value)}
-                  placeholder="Hermano(a)..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                />
-                <datalist id="coristas-new-ensayo">
-                  {coristas.map((c) => (
-                    <option key={c.id} value={c.nombre} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Tema / Cita Devocional
-                </label>
-                <input
-                  type="text"
-                  value={newDevTema}
-                  onChange={(e) => setNewDevTema(e.target.value)}
-                  placeholder="Ej. Salmos 150:1-6"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-            </div>
-
-            {/* 2. Himnos y Alabanzas Especiales que se prepararán en este ensayo */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Himnos que se prepararán */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2A47] flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[#2A5FA0]" />
-                    <span>Himnos a Preparar ({newHimnos.length})</span>
-                  </h4>
-                  {editingNewHIdx !== null && (
-                    <span className="text-[11px] font-semibold text-[#2A5FA0]">
-                      Editando himno #{editingNewHIdx + 1}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                  <input
-                    type="text"
-                    value={newHNum}
-                    onChange={(e) => setNewHNum(e.target.value)}
-                    placeholder="N.º (Opc.)"
-                    className="sm:col-span-3 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                  <input
-                    type="text"
-                    value={newHTitulo}
-                    onChange={(e) => setNewHTitulo(e.target.value)}
-                    placeholder="Nombre del himno *"
-                    className="sm:col-span-5 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                  <input
-                    type="text"
-                    value={newHObs}
-                    onChange={(e) => setNewHObs(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddOrUpdateNewHimno();
-                      }
-                    }}
-                    placeholder="Observaciones (Opc.)"
-                    className="sm:col-span-4 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                </div>
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleAddOrUpdateNewHimno}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>
-                      {editingNewHIdx !== null ? "Actualizar himno" : "Agregar himno"}
-                    </span>
-                  </button>
-                </div>
-
-                {newHimnos.length > 0 && (
-                  <ol className="space-y-1.5 pt-1">
-                    {newHimnos.map((h, i) => (
-                      <li
-                        key={h.id || i}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#F8FAFC] border border-slate-200 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#1B2A47] truncate">
-                            <span className="text-[#2A5FA0] mr-1.5">{i + 1}.</span>
-                            {h.numero ? `Himno N.º ${h.numero} - ` : ""}
-                            {h.titulo}
-                          </p>
-                          {h.observaciones && (
-                            <p className="text-[11px] text-slate-500 truncate">
-                              Obs: {h.observaciones}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleEditNewHimno(i)}
-                            className="p-1 text-slate-400 hover:text-[#1B2A47]"
-                            title="Editar himno"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveNewHimno(i)}
-                            className="p-1 text-slate-400 hover:text-red-600"
-                            title="Eliminar himno"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-
-              {/* Alabanzas especiales que se prepararán */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#2A5FA0] flex items-center gap-2">
-                    <Music className="w-4 h-4 text-[#2A5FA0]" />
-                    <span>Alabanzas Especiales a Preparar ({newAlabanzas.length})</span>
-                  </h4>
-                  {editingNewAIdx !== null && (
-                    <span className="text-[11px] font-semibold text-[#2A5FA0]">
-                      Editando alabanza #{editingNewAIdx + 1}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                  <input
-                    type="text"
-                    value={newATitulo}
-                    onChange={(e) => setNewATitulo(e.target.value)}
-                    placeholder="Nombre de la alabanza *"
-                    className="sm:col-span-5 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                  <input
-                    type="text"
-                    value={newAResp}
-                    onChange={(e) => setNewAResp(e.target.value)}
-                    placeholder="Responsable / Solista (Opc.)"
-                    className="sm:col-span-4 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                  <input
-                    type="text"
-                    value={newAObs}
-                    onChange={(e) => setNewAObs(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddOrUpdateNewAlabanza();
-                      }
-                    }}
-                    placeholder="Obs. (Opc.)"
-                    className="sm:col-span-3 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                  />
-                </div>
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleAddOrUpdateNewAlabanza}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2A5FA0] hover:bg-[#1B2A47] text-white text-xs font-semibold transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>
-                      {editingNewAIdx !== null
-                        ? "Actualizar alabanza"
-                        : "Agregar alabanza"}
-                    </span>
-                  </button>
-                </div>
-
-                {newAlabanzas.length > 0 && (
-                  <ol className="space-y-1.5 pt-1">
-                    {newAlabanzas.map((a, i) => (
-                      <li
-                        key={a.id || i}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#F1F5FA]/60 border border-[#2A5FA0]/20 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#1B2A47] truncate">
-                            <span className="text-[#2A5FA0] mr-1.5">{i + 1}.</span>
-                            {a.titulo}
-                            {a.responsable ? (
-                              <span className="font-normal text-slate-600">
-                                {" "}
-                                · Solista/Resp: {a.responsable}
-                              </span>
-                            ) : null}
-                          </p>
-                          {a.observaciones && (
-                            <p className="text-[11px] text-slate-500 truncate">
-                              Obs: {a.observaciones}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleEditNewAlabanza(i)}
-                            className="p-1 text-slate-400 hover:text-[#1B2A47]"
-                            title="Editar alabanza"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveNewAlabanza(i)}
-                            className="p-1 text-slate-400 hover:text-red-600"
-                            title="Eliminar alabanza"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            </div>
-
-            {/* 3. Observaciones adicionales y Botón Guardar Ensayo */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-200">
-              <div className="flex-1">
-                <input
-                  type="text"
-                  value={newObservaciones}
-                  onChange={(e) => setNewObservaciones(e.target.value)}
-                  placeholder="Observaciones adicionales del ensayo (opcional)..."
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] focus:outline-none focus:border-[#2A5FA0]"
-                />
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowNewEnsayoCreator(false);
-                    resetNewEnsayoForm();
-                  }}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-semibold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingEnsayo}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors disabled:opacity-50"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{creatingEnsayo ? "Creando..." : "Crear Ensayo"}</span>
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
       </div>
 
       {feedback.text && (
@@ -1218,7 +764,7 @@ export default function AsistenciaManager() {
                     : "border-slate-200 hover:border-slate-300"
                 }`}
               >
-                {/* Fila Ejecutiva del Acordeón (Siempre visible sin desplegar) */}
+                {/* Fila Ejecutiva del Acordeón */}
                 <button
                   type="button"
                   onClick={() => handleToggleAccordion(ensayo)}
@@ -1227,7 +773,6 @@ export default function AsistenciaManager() {
                     isOpen ? "bg-[#1B2A47] text-white" : "bg-white hover:bg-[#F8FAFC]"
                   }`}
                 >
-                  {/* Izquierda: Fecha, Tipo, Repertorio preparado y Estado de vinculación */}
                   <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
@@ -1279,9 +824,7 @@ export default function AsistenciaManager() {
                     </div>
                   </div>
 
-                  {/* Derecha: Estado de Vinculación + Métricas de Asistencia + Estado + Icono */}
                   <div className="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
-                    {/* Badge de Vinculación con Culto */}
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border ${
                         isOpen
@@ -1354,7 +897,6 @@ export default function AsistenciaManager() {
                       </div>
                     </div>
 
-                    {/* Estado del Registro (Guardado / Pendiente) */}
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider border ${
                         isOpen
@@ -1385,194 +927,93 @@ export default function AsistenciaManager() {
                   </div>
                 </button>
 
-                {/* Cuerpo Desplegable del Ensayo:
-                    1. Información general y 2. Devocional
-                    3. Himnos preparados y 4. Alabanzas especiales
-                    5. Asistencia
-                    6. Culto relacionado */}
+                {/* Cuerpo Desplegable del Ensayo */}
                 {isOpen && (
                   <div className="p-6 bg-white space-y-6">
-                    {/* 1. INFORMACIÓN GENERAL Y 2. DEVOCIONAL DEL ENSAYO */}
+                    {/* 1. INFORMACIÓN GENERAL Y DEVOCIONAL (Resumen limpio + Popup para editar/registrar) */}
                     <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] overflow-hidden">
-                      <div className="px-5 py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+                      <div className="px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <BookOpen className="w-4 h-4 text-[#2A5FA0]" />
                           <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-[#1B2A47]">
                             1. Información General y Devocional — {formatFullDateLabel(ensayo.fecha)}
                           </h4>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => openDevModal(ensayo)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F1F5FA] hover:bg-[#1B2A47] text-[#1B2A47] hover:text-white text-xs font-semibold transition-colors"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>
+                            {devEnc || devTit ? "Editar devocional y datos" : "Registrar devocional"}
+                          </span>
+                        </button>
                       </div>
 
-                      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                            Tipo de Ensayo
-                          </label>
-                          <input
-                            type="text"
-                            value={tipoEnsayo}
-                            onChange={(e) =>
-                              handleUpdateDraft(ensayo, { tipoEnsayo: e.target.value })
-                            }
-                            placeholder="Ej. Ensayo general"
-                            className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                          />
+                      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                        <div className="bg-white rounded-lg border border-slate-200/80 p-3">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Tipo y Hora
+                          </span>
+                          <p className="font-semibold text-[#1B2A47] mt-1">
+                            {tipoEnsayo} · {horaEnsayo} hrs
+                          </p>
                         </div>
 
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                            Hora
-                          </label>
-                          <input
-                            type="time"
-                            value={horaEnsayo}
-                            onChange={(e) =>
-                              handleUpdateDraft(ensayo, { hora: e.target.value })
-                            }
-                            className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        <div className="bg-white rounded-lg border border-slate-200/80 p-3">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                             Responsable Devocional
-                          </label>
-                          <div className="relative">
-                            <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              type="text"
-                              list={`coristas-dev-${fechaKey}`}
-                              value={devEnc}
-                              onChange={(e) =>
-                                handleUpdateDraft(ensayo, { devEncargado: e.target.value })
-                              }
-                              placeholder="Hermano(a)..."
-                              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                            />
-                            <datalist id={`coristas-dev-${fechaKey}`}>
-                              {coristas.map((c) => (
-                                <option key={c.id} value={c.nombre} />
-                              ))}
-                            </datalist>
-                          </div>
+                          </span>
+                          <p className="font-semibold text-[#1B2A47] mt-1 flex items-center gap-1.5">
+                            <User className="w-3.5 h-3.5 text-[#2A5FA0] shrink-0" />
+                            <span>{devEnc || "Sin asignar"}</span>
+                          </p>
                         </div>
 
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                            Tema del Devocional
-                          </label>
-                          <input
-                            type="text"
-                            value={devTit}
-                            onChange={(e) =>
-                              handleUpdateDraft(ensayo, { devTema: e.target.value })
-                            }
-                            placeholder="Ej. Salmos 150:1-6"
-                            className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                          />
+                        <div className="bg-white rounded-lg border border-slate-200/80 p-3">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Tema / Cita Bíblica
+                          </span>
+                          <p className="font-semibold text-[#1B2A47] mt-1">
+                            {devTit || "No registrado"}
+                          </p>
                         </div>
 
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                            Observaciones Adicionales
-                          </label>
-                          <input
-                            type="text"
-                            value={obsGeneral}
-                            onChange={(e) =>
-                              handleUpdateDraft(ensayo, { observaciones: e.target.value })
-                            }
-                            placeholder="Notas del ensayo..."
-                            className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-[#1B2A47] font-medium focus:outline-none focus:border-[#2A5FA0]"
-                          />
+                        <div className="bg-white rounded-lg border border-slate-200/80 p-3">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Observaciones
+                          </span>
+                          <p className="text-slate-600 mt-1 line-clamp-2">
+                            {obsGeneral || "Sin observaciones"}
+                          </p>
                         </div>
                       </div>
                     </div>
 
-                    {/* 3. HIMNOS PREPARADOS Y 4. ALABANZAS ESPECIALES PREPARADAS */}
+                    {/* 2. HIMNOS PREPARADOS Y 3. ALABANZAS ESPECIALES (Con botones que abren Popup) */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                      {/* 3. Himnos preparados */}
+                      {/* Himnos preparados */}
                       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                        <div className="px-5 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
+                        <div className="px-5 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2">
                           <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-[#1B2A47] flex items-center gap-2">
                             <BookOpen className="w-4 h-4 text-[#2A5FA0]" />
                             <span>2. Himnos Preparados ({currentHimnos.length})</span>
                           </h4>
-                          {draft?.editingHIdx !== null &&
-                            draft?.editingHIdx !== undefined && (
-                              <span className="text-[11px] font-semibold text-[#2A5FA0]">
-                                Editando #{draft.editingHIdx + 1}
-                              </span>
-                            )}
+
+                          <button
+                            type="button"
+                            onClick={() => openSongModal(ensayo, "himno")}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Agregar himno</span>
+                          </button>
                         </div>
 
-                        <div className="p-4 space-y-3">
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input
-                              type="text"
-                              value={draft?.tempHNum || ""}
-                              onChange={(e) =>
-                                handleUpdateDraft(
-                                  ensayo,
-                                  { tempHNum: e.target.value },
-                                  false
-                                )
-                              }
-                              placeholder="N.º (Opc.)"
-                              className="sm:col-span-3 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                            />
-                            <input
-                              type="text"
-                              value={draft?.tempHTitulo || ""}
-                              onChange={(e) =>
-                                handleUpdateDraft(
-                                  ensayo,
-                                  { tempHTitulo: e.target.value },
-                                  false
-                                )
-                              }
-                              placeholder="Nombre del himno *"
-                              className="sm:col-span-5 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                            />
-                            <input
-                              type="text"
-                              value={draft?.tempHObs || ""}
-                              onChange={(e) =>
-                                handleUpdateDraft(
-                                  ensayo,
-                                  { tempHObs: e.target.value },
-                                  false
-                                )
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleAddOrUpdateDraftHimno(ensayo);
-                                }
-                              }}
-                              placeholder="Observaciones (Opc.)"
-                              className="sm:col-span-4 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                            />
-                          </div>
-
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => handleAddOrUpdateDraftHimno(ensayo)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>
-                                {draft?.editingHIdx !== null &&
-                                draft?.editingHIdx !== undefined
-                                  ? "Actualizar himno"
-                                  : "Agregar himno"}
-                              </span>
-                            </button>
-                          </div>
-
+                        <div className="p-4">
                           {currentHimnos.length === 0 ? (
-                            <p className="text-xs text-slate-400 py-3 text-center">
+                            <p className="text-xs text-slate-400 py-4 text-center">
                               Sin himnos registrados en este ensayo.
                             </p>
                           ) : (
@@ -1597,7 +1038,7 @@ export default function AsistenciaManager() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => handleEditDraftHimno(ensayo, i)}
+                                      onClick={() => openSongModal(ensayo, "himno", i, h)}
                                       className="p-1 text-slate-400 hover:text-[#1B2A47]"
                                       title="Editar himno"
                                     >
@@ -1619,90 +1060,29 @@ export default function AsistenciaManager() {
                         </div>
                       </div>
 
-                      {/* 4. Alabanzas especiales preparadas */}
+                      {/* Alabanzas especiales preparadas */}
                       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                        <div className="px-5 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
+                        <div className="px-5 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2">
                           <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-[#2A5FA0] flex items-center gap-2">
                             <Music className="w-4 h-4 text-[#2A5FA0]" />
                             <span>
-                              3. Alabanzas Especiales Preparadas ({currentAlabanzas.length})
+                              3. Alabanzas Especiales ({currentAlabanzas.length})
                             </span>
                           </h4>
-                          {draft?.editingAIdx !== null &&
-                            draft?.editingAIdx !== undefined && (
-                              <span className="text-[11px] font-semibold text-[#2A5FA0]">
-                                Editando #{draft.editingAIdx + 1}
-                              </span>
-                            )}
+
+                          <button
+                            type="button"
+                            onClick={() => openSongModal(ensayo, "alabanza")}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2A5FA0] hover:bg-[#1B2A47] text-white text-xs font-semibold transition-colors shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Agregar alabanza</span>
+                          </button>
                         </div>
 
-                        <div className="p-4 space-y-3">
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input
-                              type="text"
-                              value={draft?.tempATitulo || ""}
-                              onChange={(e) =>
-                                handleUpdateDraft(
-                                  ensayo,
-                                  { tempATitulo: e.target.value },
-                                  false
-                                )
-                              }
-                              placeholder="Nombre de la alabanza *"
-                              className="sm:col-span-5 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                            />
-                            <input
-                              type="text"
-                              value={draft?.tempAResp || ""}
-                              onChange={(e) =>
-                                handleUpdateDraft(
-                                  ensayo,
-                                  { tempAResp: e.target.value },
-                                  false
-                                )
-                              }
-                              placeholder="Responsable / Solista (Opc.)"
-                              className="sm:col-span-4 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                            />
-                            <input
-                              type="text"
-                              value={draft?.tempAObs || ""}
-                              onChange={(e) =>
-                                handleUpdateDraft(
-                                  ensayo,
-                                  { tempAObs: e.target.value },
-                                  false
-                                )
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleAddOrUpdateDraftAlabanza(ensayo);
-                                }
-                              }}
-                              placeholder="Obs. (Opc.)"
-                              className="sm:col-span-3 px-2.5 py-1.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-lg text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
-                            />
-                          </div>
-
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => handleAddOrUpdateDraftAlabanza(ensayo)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2A5FA0] hover:bg-[#1B2A47] text-white text-xs font-semibold transition-colors"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>
-                                {draft?.editingAIdx !== null &&
-                                draft?.editingAIdx !== undefined
-                                  ? "Actualizar alabanza"
-                                  : "Agregar alabanza"}
-                              </span>
-                            </button>
-                          </div>
-
+                        <div className="p-4">
                           {currentAlabanzas.length === 0 ? (
-                            <p className="text-xs text-slate-400 py-3 text-center">
+                            <p className="text-xs text-slate-400 py-4 text-center">
                               Sin alabanzas especiales registradas en este ensayo.
                             </p>
                           ) : (
@@ -1732,7 +1112,7 @@ export default function AsistenciaManager() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => handleEditDraftAlabanza(ensayo, i)}
+                                      onClick={() => openSongModal(ensayo, "alabanza", i, a)}
                                       className="p-1 text-slate-400 hover:text-[#1B2A47]"
                                       title="Editar alabanza"
                                     >
@@ -1755,7 +1135,7 @@ export default function AsistenciaManager() {
                       </div>
                     </div>
 
-                    {/* 5. CULTO O CULTOS RELACIONADOS */}
+                    {/* 4. CULTO O CULTOS RELACIONADOS */}
                     <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
                         <ListMusic className="w-4 h-4 text-[#2A5FA0] shrink-0" />
@@ -1798,7 +1178,7 @@ export default function AsistenciaManager() {
                       )}
                     </div>
 
-                    {/* 6. NÓMINA Y CONTROL DE ASISTENCIA */}
+                    {/* 5. NÓMINA Y CONTROL DE ASISTENCIA */}
                     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                       <div className="px-5 py-4 bg-[#F8FAFC] border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div>
@@ -2009,6 +1389,391 @@ export default function AsistenciaManager() {
           })}
         </div>
       )}
+
+      {/* Popup para Crear Nuevo Ensayo */}
+      <FormModal
+        isOpen={showNewEnsayoCreator}
+        onClose={() => {
+          setShowNewEnsayoCreator(false);
+          resetNewEnsayoForm();
+        }}
+        onSubmit={handleCreateNewEnsayo}
+        title="Crear Nuevo Ensayo"
+        description={`Planificación musical y devocional — ${formatFullDateLabel(newFecha)}`}
+        icon={<Calendar className="w-4 h-4 text-white" />}
+        size="xl"
+        isDirty={isNewEnsayoDirty}
+        submitting={creatingEnsayo}
+        error={newEnsayoError}
+        submitLabel="Crear ensayo"
+      >
+        {/* 1. Datos Generales y Devocional */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Fecha del Ensayo <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="date"
+              required
+              value={newFecha}
+              onChange={(e) => {
+                setNewFecha(e.target.value);
+                if (newEnsayoError) setNewEnsayoError("");
+              }}
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Hora
+            </label>
+            <input
+              type="time"
+              value={newHora}
+              onChange={(e) => setNewHora(e.target.value)}
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-semibold focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Tipo de Ensayo <span className="font-normal text-slate-400">(Opcional)</span>
+            </label>
+            <input
+              type="text"
+              value={newTipoEnsayo}
+              onChange={(e) => setNewTipoEnsayo(e.target.value)}
+              placeholder="Ej. Ensayo general"
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-medium focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Responsable del Devocional
+            </label>
+            <input
+              type="text"
+              list="coristas-new-ensayo"
+              value={newDevEncargado}
+              onChange={(e) => setNewDevEncargado(e.target.value)}
+              placeholder="Hermano(a)..."
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-medium focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+            <datalist id="coristas-new-ensayo">
+              {coristas.map((c) => (
+                <option key={c.id} value={c.nombre} />
+              ))}
+            </datalist>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Tema / Cita Devocional
+            </label>
+            <input
+              type="text"
+              value={newDevTema}
+              onChange={(e) => setNewDevTema(e.target.value)}
+              placeholder="Ej. Salmos 150:1-6"
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] font-medium focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+        </div>
+
+        {/* 2. Himnos y Alabanzas Especiales */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div className="bg-[#F8FAFC] rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2A47] flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-[#2A5FA0]" />
+                <span>Himnos ({newHimnos.length})</span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => openSongModal("new", "himno")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1B2A47] hover:bg-[#2A5FA0] text-white text-xs font-semibold transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Agregar himno</span>
+              </button>
+            </div>
+            {newHimnos.length === 0 ? (
+              <p className="text-xs text-slate-400 py-3 text-center">
+                Pulse «Agregar himno» para añadir himnos.
+              </p>
+            ) : (
+              <ol className="space-y-1.5">
+                {newHimnos.map((h, i) => (
+                  <li
+                    key={h.id || i}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#1B2A47] truncate">
+                        <span className="text-[#2A5FA0] mr-1">{i + 1}.</span>
+                        {h.numero ? `Himno N.º ${h.numero} - ` : ""}
+                        {h.titulo}
+                      </p>
+                      {h.observaciones && (
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Obs: {h.observaciones}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openSongModal("new", "himno", i, h)}
+                        className="p-1 text-slate-400 hover:text-[#1B2A47]"
+                        title="Editar himno"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveNewHimno(i)}
+                        className="p-1 text-slate-400 hover:text-red-600"
+                        title="Eliminar himno"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          <div className="bg-[#F8FAFC] rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#2A5FA0] flex items-center gap-1.5">
+                <Music className="w-4 h-4 text-[#2A5FA0]" />
+                <span>Alabanzas ({newAlabanzas.length})</span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => openSongModal("new", "alabanza")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2A5FA0] hover:bg-[#1B2A47] text-white text-xs font-semibold transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Agregar alabanza</span>
+              </button>
+            </div>
+            {newAlabanzas.length === 0 ? (
+              <p className="text-xs text-slate-400 py-3 text-center">
+                Pulse «Agregar alabanza» para añadir alabanzas especiales.
+              </p>
+            ) : (
+              <ol className="space-y-1.5">
+                {newAlabanzas.map((a, i) => (
+                  <li
+                    key={a.id || i}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-[#2A5FA0]/25 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#1B2A47] truncate">
+                        <span className="text-[#2A5FA0] mr-1">{i + 1}.</span>
+                        {a.titulo}
+                        {a.responsable ? (
+                          <span className="font-normal text-slate-600">
+                            {" "}
+                            · {a.responsable}
+                          </span>
+                        ) : null}
+                      </p>
+                      {a.observaciones && (
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Obs: {a.observaciones}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openSongModal("new", "alabanza", i, a)}
+                        className="p-1 text-slate-400 hover:text-[#1B2A47]"
+                        title="Editar alabanza"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveNewAlabanza(i)}
+                        className="p-1 text-slate-400 hover:text-red-600"
+                        title="Eliminar alabanza"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+            Observaciones adicionales <span className="font-normal text-slate-400">(Opcional)</span>
+          </label>
+          <textarea
+            rows={2}
+            value={newObservaciones}
+            onChange={(e) => setNewObservaciones(e.target.value)}
+            placeholder="Notas adicionales del ensayo..."
+            className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+          />
+        </div>
+      </FormModal>
+
+      {/* Popup para Registrar / Editar Devocional y Datos Generales de un Ensayo */}
+      <FormModal
+        isOpen={devModal.isOpen}
+        onClose={() =>
+          setDevModal((prev) => ({ ...prev, isOpen: false, ensayo: null }))
+        }
+        onSubmit={handleSaveDevModal}
+        title="Información General y Devocional"
+        description={
+          devModal.ensayo
+            ? `Ensayo del ${formatFullDateLabel(devModal.ensayo.fecha)}`
+            : ""
+        }
+        icon={<BookOpen className="w-4 h-4 text-white" />}
+        size="md"
+        isDirty={isDevModalDirty}
+        submitLabel="Aplicar cambios"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Tipo de Ensayo
+            </label>
+            <input
+              type="text"
+              value={devModal.form.tipoEnsayo}
+              onChange={(e) =>
+                setDevModal((prev) => ({
+                  ...prev,
+                  form: { ...prev.form, tipoEnsayo: e.target.value },
+                }))
+              }
+              placeholder="Ej. Ensayo general"
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+              Hora
+            </label>
+            <input
+              type="time"
+              value={devModal.form.hora}
+              onChange={(e) =>
+                setDevModal((prev) => ({
+                  ...prev,
+                  form: { ...prev.form, hora: e.target.value },
+                }))
+              }
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+            Responsable del Devocional
+          </label>
+          <input
+            type="text"
+            list="coristas-dev-modal"
+            autoFocus
+            value={devModal.form.devEncargado}
+            onChange={(e) =>
+              setDevModal((prev) => ({
+                ...prev,
+                form: { ...prev.form, devEncargado: e.target.value },
+              }))
+            }
+            placeholder="Nombre del hermano(a)..."
+            className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+          />
+          <datalist id="coristas-dev-modal">
+            {coristas.map((c) => (
+              <option key={c.id} value={c.nombre} />
+            ))}
+          </datalist>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+            Tema o Cita Bíblica del Devocional
+          </label>
+          <input
+            type="text"
+            value={devModal.form.devTema}
+            onChange={(e) =>
+              setDevModal((prev) => ({
+                ...prev,
+                form: { ...prev.form, devTema: e.target.value },
+              }))
+            }
+            placeholder="Ej. Salmos 150:1-6"
+            className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B2A47] mb-1.5">
+            Observaciones Adicionales{" "}
+            <span className="font-normal text-slate-400">(Opcional)</span>
+          </label>
+          <textarea
+            rows={2}
+            value={devModal.form.observaciones}
+            onChange={(e) =>
+              setDevModal((prev) => ({
+                ...prev,
+                form: { ...prev.form, observaciones: e.target.value },
+              }))
+            }
+            placeholder="Notas o comentarios del ensayo..."
+            className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-xl text-[#1B2A47] focus:bg-white focus:outline-none focus:border-[#2A5FA0]"
+          />
+        </div>
+      </FormModal>
+
+      {/* Popup de Confirmación para Eliminar Ensayo */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, ensayo: null, loading: false })}
+        onConfirm={executeDeleteEnsayo}
+        loading={deleteConfirm.loading}
+        variant="danger"
+        title="Eliminar ensayo"
+        message={
+          deleteConfirm.ensayo
+            ? `¿Deseas eliminar el ensayo del ${formatFullDateLabel(
+                deleteConfirm.ensayo.fecha
+              )}? Se perderá el registro de asistencia, devocional y repertorio asociado.`
+            : ""
+        }
+        confirmLabel="Eliminar ensayo"
+      />
+
+      {/* Popup para Agregar / Editar Himnos y Alabanzas Especiales */}
+      <CancionModal
+        isOpen={songModal.isOpen}
+        type={songModal.type}
+        initialData={songModal.initialData}
+        coristas={coristas}
+        onClose={closeSongModal}
+        onSave={handleSaveSongFromModal}
+      />
     </div>
   );
 }

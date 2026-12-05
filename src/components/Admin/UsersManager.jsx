@@ -14,14 +14,13 @@ import {
   Search,
   Filter,
   UserPlus,
-  MoreVertical,
-  Edit,
   Trash2,
   Shield,
   Lock,
-  CheckCircle2,
   X,
 } from "lucide-react";
+import FormModal from "../shared/FormModal";
+import ConfirmModal from "../shared/ConfirmModal";
 
 export default function UsersManager() {
   const [users, setUsers] = useState([]);
@@ -40,7 +39,23 @@ export default function UsersManager() {
   const [fullName, setFullName] = useState("");
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [feedback, setFeedback] = useState({ type: "", text: "" });
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    isOpen: false,
+    user: null,
+    loading: false,
+  });
+
+  const isFormDirty =
+    Boolean(fullName.trim()) ||
+    Boolean(email.trim()) ||
+    Boolean(password) ||
+    role !== "user";
+
+  const showTempFeedback = (type, text) => {
+    setFeedback({ type, text });
+    setTimeout(() => setFeedback({ type: "", text: "" }), 4000);
+  };
 
   const fetchData = async () => {
     try {
@@ -85,11 +100,9 @@ export default function UsersManager() {
     fetchData();
   }, []);
 
-  const handleCreateUser = async (e) => {
-    e.preventDefault();
+  const handleCreateUser = async () => {
     setFormLoading(true);
     setError("");
-    setSuccess("");
 
     try {
       const secondaryApp = initializeApp(
@@ -115,12 +128,10 @@ export default function UsersManager() {
 
       await secondaryAuth.signOut();
 
-      setSuccess("Usuario creado exitosamente.");
-      setTimeout(() => {
-        setShowModal(false);
-        resetForm();
-        fetchData();
-      }, 1500);
+      setShowModal(false);
+      resetForm();
+      showTempFeedback("success", "Usuario creado exitosamente.");
+      fetchData();
     } catch (err) {
       console.error("Error al crear usuario:", err);
       setError(err.message || "No se pudo crear el usuario.");
@@ -135,7 +146,6 @@ export default function UsersManager() {
     setRole("user");
     setFullName("");
     setError("");
-    setSuccess("");
   };
 
   const handleUpdateRole = async (userId, newRole) => {
@@ -148,25 +158,30 @@ export default function UsersManager() {
       setUsers(
         users.map((u) => (u.id === userId ? { ...u, role: newRole } : u)),
       );
+      showTempFeedback("success", "Rol de usuario actualizado.");
     } catch (err) {
       console.error("Error updating role:", err);
-      alert("No se pudo actualizar el rol.");
+      showTempFeedback("error", "No se pudo actualizar el rol.");
     }
   };
 
-  const handleDeleteUserDoc = async (userId) => {
-    if (
-      !window.confirm(
-        "¿Seguro que deseas eliminar el acceso a este usuario del sistema?",
-      )
-    )
-      return;
+  const handleDeleteUserDoc = (userObj) => {
+    setDeleteConfirm({ isOpen: true, user: userObj, loading: false });
+  };
+
+  const executeDeleteUserDoc = async () => {
+    const userObj = deleteConfirm.user;
+    if (!userObj) return;
+    setDeleteConfirm((prev) => ({ ...prev, loading: true }));
     try {
-      await deleteDoc(doc(db, "users", userId));
-      setUsers(users.filter((u) => u.id !== userId));
+      await deleteDoc(doc(db, "users", userObj.id));
+      setUsers(users.filter((u) => u.id !== userObj.id));
+      setDeleteConfirm({ isOpen: false, user: null, loading: false });
+      showTempFeedback("success", "Acceso de usuario eliminado del sistema.");
     } catch (err) {
       console.error("Error deleting user doc:", err);
-      alert("No se pudo eliminar el acceso.");
+      showTempFeedback("error", "No se pudo eliminar el acceso.");
+      setDeleteConfirm((prev) => ({ ...prev, loading: false }));
     }
   };
 
@@ -205,13 +220,35 @@ export default function UsersManager() {
           </p>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          onClick={() => {
+            resetForm();
+            setShowModal(true);
+          }}
           className="bg-primary text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-primary-hover shadow-sm transition-colors flex items-center gap-2"
         >
           <UserPlus className="w-5 h-5" />
           Agregar Usuario
         </button>
       </div>
+
+      {feedback.text && (
+        <div
+          className={`mb-5 px-4 py-3 rounded-xl text-sm font-medium border flex items-center justify-between ${
+            feedback.type === "error"
+              ? "bg-red-50 text-red-700 border-red-200"
+              : "bg-[#F1F5FA] text-[#1B2A47] border-[#2A5FA0]/25"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback({ type: "", text: "" })}
+            className="text-slate-400 hover:text-slate-700"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filters Bar */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
@@ -346,7 +383,7 @@ export default function UsersManager() {
                       </select>
 
                       <button
-                        onClick={() => handleDeleteUserDoc(u.id)}
+                        onClick={() => handleDeleteUserDoc(u)}
                         className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
                         title="Eliminar acceso"
                         aria-label="Eliminar acceso"
@@ -363,120 +400,94 @@ export default function UsersManager() {
       )}
 
       {/* Modal for Creating User */}
-      {showModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6 md:p-8 shadow-2xl relative">
-            <button
-              onClick={() => {
-                setShowModal(false);
-                resetForm();
-              }}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-50 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="text-2xl font-serif font-bold text-slate-900 mb-6 flex items-center gap-3">
-              <UserPlus className="w-6 h-6 text-primary" />
-              Nuevo Staff
-            </h3>
-
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-xl border border-red-100 flex items-start gap-2">
-                <Shield className="w-4 h-4 mt-0.5 shrink-0" />
-                {error}
-              </div>
-            )}
-            {success && (
-              <div className="mb-4 p-3 bg-green-50 text-green-700 text-sm rounded-xl border border-green-100 flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
-                {success}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateUser} className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold mb-1 text-slate-700">
-                  Nombre Completo
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-slate-50 focus:bg-white"
-                  placeholder="Juan Pérez"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold mb-1 text-slate-700">
-                  Correo Electrónico
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-slate-50 focus:bg-white"
-                  placeholder="ejemplo@correo.com"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold mb-1 text-slate-700 flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-slate-400" />
-                  Contraseña Temporal
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-slate-50 focus:bg-white"
-                  placeholder="Mínimo 6 caracteres"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold mb-1 text-slate-700">
-                  Asignar Rol Inicial
-                </label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-slate-50 focus:bg-white text-slate-700"
-                >
-                  {rolesList.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="pt-4 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowModal(false);
-                    resetForm();
-                  }}
-                  disabled={formLoading}
-                  className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-sm disabled:opacity-50"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={formLoading}
-                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
-                >
-                  {formLoading ? "Procesando..." : "Crear Acceso"}
-                </button>
-              </div>
-            </form>
-          </div>
+      <FormModal
+        isOpen={showModal}
+        onClose={() => {
+          setShowModal(false);
+          resetForm();
+        }}
+        onSubmit={handleCreateUser}
+        title="Agregar Nuevo Usuario"
+        description="Registre una cuenta de acceso para el personal administrativo o ministerial."
+        icon={<UserPlus className="w-4 h-4 text-white" />}
+        size="sm"
+        isDirty={isFormDirty}
+        submitting={formLoading}
+        error={error}
+        submitLabel="Crear acceso"
+      >
+        <div>
+          <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+            Nombre Completo <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            autoFocus
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#2A5FA0] transition-all bg-[#F8FAFC] focus:bg-white"
+            placeholder="Ej. Juan Pérez"
+          />
         </div>
-      )}
+        <div>
+          <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+            Correo Electrónico <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#2A5FA0] transition-all bg-[#F8FAFC] focus:bg-white"
+            placeholder="ejemplo@correo.com"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47] flex items-center gap-1">
+            <Lock className="w-3.5 h-3.5 text-slate-400" />
+            <span>Contraseña Temporal</span>
+            <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#2A5FA0] transition-all bg-[#F8FAFC] focus:bg-white"
+            placeholder="Mínimo 6 caracteres"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+            Asignar Rol Inicial
+          </label>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#2A5FA0] transition-all bg-[#F8FAFC] focus:bg-white text-[#1B2A47]"
+          >
+            {rolesList.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+      </FormModal>
+
+      {/* Confirmación para Eliminar Acceso */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, user: null, loading: false })}
+        onConfirm={executeDeleteUserDoc}
+        loading={deleteConfirm.loading}
+        variant="danger"
+        title="Eliminar acceso de usuario"
+        message={`¿Estás seguro de que deseas eliminar el acceso de "${deleteConfirm.user?.nombre || deleteConfirm.user?.email || "este usuario"}" del sistema?`}
+        confirmLabel="Eliminar acceso"
+      />
     </div>
   );
 }

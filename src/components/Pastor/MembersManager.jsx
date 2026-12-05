@@ -14,14 +14,13 @@ import {
   Search,
   Plus,
   Edit2,
-  MapPin,
   Phone,
   Mail,
   User,
-  ShieldCheck,
   X,
   CheckCircle2,
 } from "lucide-react";
+import FormModal from "../shared/FormModal";
 
 export default function MembersManager() {
   const [members, setMembers] = useState([]);
@@ -41,9 +40,20 @@ export default function MembersManager() {
     fechaIngreso: "",
     estado: "activo",
   });
+  const [initialSnapshot, setInitialSnapshot] = useState("");
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [feedback, setFeedback] = useState({ type: "", text: "" });
+
+  const isFormDirty =
+    showModal &&
+    initialSnapshot !== "" &&
+    JSON.stringify({ formData, createAccess }) !== initialSnapshot;
+
+  const showTempFeedback = (type, text) => {
+    setFeedback({ type, text });
+    setTimeout(() => setFeedback({ type: "", text: "" }), 4500);
+  };
 
   const fetchMembers = async () => {
     try {
@@ -69,10 +79,10 @@ export default function MembersManager() {
 
   const handleOpenModal = (member = null) => {
     setError("");
-    setSuccess("");
+    let nextData;
     if (member) {
       setEditingId(member.id);
-      setFormData({
+      nextData = {
         nombre: member.nombre || "",
         telefono: member.telefono || "",
         email: member.email || "",
@@ -80,10 +90,11 @@ export default function MembersManager() {
         ministerio: member.ministerio || "",
         fechaIngreso: member.fechaIngreso || "",
         estado: member.estado || "activo",
-      });
+      };
+      setCreateAccess(false);
     } else {
       setEditingId(null);
-      setFormData({
+      nextData = {
         nombre: "",
         telefono: "",
         email: "",
@@ -91,17 +102,17 @@ export default function MembersManager() {
         ministerio: "",
         fechaIngreso: new Date().toISOString().split("T")[0],
         estado: "activo",
-      });
+      };
       setCreateAccess(false);
     }
+    setFormData(nextData);
+    setInitialSnapshot(JSON.stringify({ formData: nextData, createAccess: false }));
     setShowModal(true);
   };
 
-  const handleSaveMember = async (e) => {
-    e.preventDefault();
+  const handleSaveMember = async () => {
     setFormLoading(true);
     setError("");
-    setSuccess("");
 
     try {
       if (!editingId && createAccess && !formData.email) {
@@ -135,7 +146,6 @@ export default function MembersManager() {
         const newUser = userCredential.user;
         linkedUserId = newUser.uid;
 
-        // Guardar rol de acceso
         await setDoc(doc(db, "users", linkedUserId), {
           email: newUser.email,
           nombre: formData.nombre,
@@ -144,7 +154,6 @@ export default function MembersManager() {
           createdAt: serverTimestamp(),
         });
 
-        // Enviar inmediatamente correo para que el "Miembro" ingrese a su cuenta
         await sendWelcomeEmail(formData.email, tempPassword);
         await secondaryAuth.signOut();
       }
@@ -160,19 +169,18 @@ export default function MembersManager() {
         { merge: true },
       );
 
-      setSuccess(
+      setShowModal(false);
+      showTempFeedback(
+        "success",
         "Miembro guardado exitosamente." +
           (createAccess
             ? " Se envió un correo con sus credenciales al hermano(a)."
             : ""),
       );
-      setTimeout(() => {
-        setShowModal(false);
-        fetchMembers();
-      }, 1000);
+      fetchMembers();
     } catch (err) {
       console.error("Error saving member:", err);
-      setError("No se pudo guardar el miembro.");
+      setError("No se pudo guardar el miembro. Verifique los datos e intente nuevamente.");
     } finally {
       setFormLoading(false);
     }
@@ -205,6 +213,25 @@ export default function MembersManager() {
           Agregar miembro
         </button>
       </div>
+
+      {feedback.text && (
+        <div
+          className={`mb-5 px-4 py-3 rounded-xl text-sm font-medium border flex items-center justify-between ${
+            feedback.type === "error"
+              ? "bg-red-50 text-red-700 border-red-200"
+              : "bg-[#F1F5FA] text-[#1B2A47] border-[#2A5FA0]/25"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback({ type: "", text: "" })}
+            className="text-slate-400 hover:text-slate-700"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filter */}
       <div className="relative mb-6 max-w-md">
@@ -330,183 +357,151 @@ export default function MembersManager() {
       )}
 
       {/* Form Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-8 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-2xl p-6 md:p-8 shadow-2xl relative my-auto">
-            <button
-              onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-slate-50 transition-colors"
-              aria-label="Cerrar formulario"
+      <FormModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSubmit={handleSaveMember}
+        title={editingId ? "Editar Miembro" : "Registrar Nuevo Miembro"}
+        description="Complete los datos personales y ministeriales del hermano(a)."
+        icon={<User className="w-4 h-4 text-white" />}
+        size="lg"
+        isDirty={isFormDirty}
+        submitting={formLoading}
+        error={error}
+        submitLabel={editingId ? "Guardar cambios" : "Guardar miembro"}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+              Nombre Completo <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={formData.nombre}
+              onChange={(e) =>
+                setFormData({ ...formData, nombre: e.target.value })
+              }
+              placeholder="Ej. María González"
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+              Ministerio / Cargo
+            </label>
+            <input
+              type="text"
+              value={formData.ministerio}
+              onChange={(e) =>
+                setFormData({ ...formData, ministerio: e.target.value })
+              }
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+              placeholder="Ej. Coro Oficial"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+              Teléfono
+            </label>
+            <input
+              type="tel"
+              value={formData.telefono}
+              onChange={(e) =>
+                setFormData({ ...formData, telefono: e.target.value })
+              }
+              placeholder="Ej. +56 9 1234 5678"
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+              Correo Electrónico
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) =>
+                setFormData({ ...formData, email: e.target.value })
+              }
+              placeholder="correo@ejemplo.com"
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+              Dirección
+            </label>
+            <input
+              type="text"
+              value={formData.direccion}
+              onChange={(e) =>
+                setFormData({ ...formData, direccion: e.target.value })
+              }
+              placeholder="Ej. Los Queltehues 1230, Padre Las Casas"
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+              Fecha de Ingreso
+            </label>
+            <input
+              type="date"
+              value={formData.fechaIngreso}
+              onChange={(e) =>
+                setFormData({ ...formData, fechaIngreso: e.target.value })
+              }
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+              Estado
+            </label>
+            <select
+              value={formData.estado}
+              onChange={(e) =>
+                setFormData({ ...formData, estado: e.target.value })
+              }
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
             >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="text-2xl font-serif font-bold text-slate-900 mb-6 flex items-center gap-3">
-              <User className="w-6 h-6 text-primary" />
-              {editingId ? "Editar Miembro" : "Registrar Nuevo Miembro"}
-            </h3>
-
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-xl border border-red-100">
-                {error}
-              </div>
-            )}
-            {success && (
-              <div className="mb-4 p-3 bg-green-50 text-green-700 text-sm rounded-xl border border-green-100 flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5" /> {success}
-              </div>
-            )}
-
-            <form onSubmit={handleSaveMember} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-slate-700">
-                    Nombre Completo *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.nombre}
-                    onChange={(e) =>
-                      setFormData({ ...formData, nombre: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-slate-700">
-                    Ministerio / Cargo
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.ministerio}
-                    onChange={(e) =>
-                      setFormData({ ...formData, ministerio: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                    placeholder="Ej. Coro Oficial"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-slate-700">
-                    Teléfono
-                  </label>
-                  <input
-                    type="tel"
-                    value={formData.telefono}
-                    onChange={(e) =>
-                      setFormData({ ...formData, telefono: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-slate-700">
-                    Correo Electrónico
-                  </label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-semibold mb-1 text-slate-700">
-                    Dirección
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.direccion}
-                    onChange={(e) =>
-                      setFormData({ ...formData, direccion: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-slate-700">
-                    Fecha de Ingreso
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.fechaIngreso}
-                    onChange={(e) =>
-                      setFormData({ ...formData, fechaIngreso: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-slate-700">
-                    Estado
-                  </label>
-                  <select
-                    value={formData.estado}
-                    onChange={(e) =>
-                      setFormData({ ...formData, estado: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                  >
-                    <option value="activo">Activo</option>
-                    <option value="inactivo">Inactivo / Retirado</option>
-                  </select>
-                </div>
-              </div>
-
-              {!editingId && (
-                <div className="pt-4 border-t border-slate-100 mt-2">
-                  <label className="flex items-center gap-2 cursor-pointer group w-fit">
-                    <div className="relative flex items-center justify-center">
-                      <input
-                        type="checkbox"
-                        checked={createAccess}
-                        onChange={(e) => setCreateAccess(e.target.checked)}
-                        className="w-5 h-5 rounded-md border-slate-300 text-primary focus:ring-primary/30 transition-all peer cursor-pointer appearance-none checked:bg-primary checked:border-primary ring-1 ring-slate-200"
-                      />
-                      <CheckCircle2 className="w-3.5 h-3.5 text-white absolute opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" />
-                    </div>
-                    <span className="text-sm font-bold text-slate-700 group-hover:text-primary transition-colors">
-                      Habilitar acceso al portal web
-                    </span>
-                  </label>
-                  {createAccess && (
-                    <div className="mt-3 ml-7 p-3 bg-blue-50/80 rounded-xl border border-blue-100">
-                      <p className="text-xs text-blue-700 leading-relaxed font-medium">
-                        Al guardar, se creará una cuenta activa vinculada y se
-                        enviará instantáneamente un hermoso correo institucional
-                        a <strong>{formData.email || "este correo"}</strong> con
-                        un usuario y contraseña segura para que ingrese desde
-                        hoy mismo a la plataforma.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="pt-6 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  disabled={formLoading}
-                  className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-sm disabled:opacity-50"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={formLoading}
-                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
-                >
-                  {formLoading ? "Guardando..." : "Guardar Información"}
-                </button>
-              </div>
-            </form>
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo / Retirado</option>
+            </select>
           </div>
         </div>
-      )}
+
+        {!editingId && (
+          <div className="pt-4 border-t border-slate-100 mt-2">
+            <label className="flex items-center gap-2 cursor-pointer group w-fit">
+              <div className="relative flex items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={createAccess}
+                  onChange={(e) => setCreateAccess(e.target.checked)}
+                  className="w-5 h-5 rounded-md border-slate-300 text-[#1B2A47] transition-all peer cursor-pointer appearance-none checked:bg-[#1B2A47] checked:border-[#1B2A47] ring-1 ring-slate-200"
+                />
+                <CheckCircle2 className="w-3.5 h-3.5 text-white absolute opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" />
+              </div>
+              <span className="text-sm font-bold text-[#1B2A47]">
+                Habilitar acceso al portal web
+              </span>
+            </label>
+            {createAccess && (
+              <div className="mt-3 ml-7 p-3 bg-[#F1F5FA] rounded-xl border border-[#2A5FA0]/25">
+                <p className="text-xs text-[#1B2A47] leading-relaxed font-medium">
+                  Al guardar, se creará una cuenta activa vinculada y se enviará
+                  un correo institucional a{" "}
+                  <strong>{formData.email || "este correo"}</strong> con sus
+                  credenciales de acceso.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </FormModal>
     </div>
   );
 }

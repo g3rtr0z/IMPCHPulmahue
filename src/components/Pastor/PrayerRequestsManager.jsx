@@ -1,13 +1,25 @@
 import React, { useState, useEffect } from "react";
 import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../firebase";
-import { Search, Filter, UserPlus, Phone, Mail, CheckCircle, Trash2, Clock, CheckCircle2 } from "lucide-react";
+import { Search, UserPlus, Phone, Mail, Trash2, Clock, CheckCircle2, X } from "lucide-react";
+import ConfirmModal from "../shared/ConfirmModal";
 
 export default function PrayerRequestsManager() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [feedback, setFeedback] = useState({ type: "", text: "" });
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    isOpen: false,
+    req: null,
+    loading: false,
+  });
+
+  const showTempFeedback = (type, text) => {
+    setFeedback({ type, text });
+    setTimeout(() => setFeedback({ type: "", text: "" }), 4000);
+  };
 
   const fetchRequests = async () => {
     try {
@@ -37,20 +49,30 @@ export default function PrayerRequestsManager() {
     try {
       await setDoc(doc(db, "solicitudes_contacto", id), { estado: newStatus, updatedAt: serverTimestamp() }, { merge: true });
       setRequests(requests.map((r) => (r.id === id ? { ...r, estado: newStatus } : r)));
+      showTempFeedback("success", "Estado actualizado correctamente.");
     } catch (err) {
       console.error("Error updating status:", err);
-      alert("No se pudo actualizar el estado.");
+      showTempFeedback("error", "No se pudo actualizar el estado.");
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("¿Estás seguro de que quieres eliminar este contacto?")) return;
+  const handleDelete = (reqObj) => {
+    setDeleteConfirm({ isOpen: true, req: reqObj, loading: false });
+  };
+
+  const executeDelete = async () => {
+    const reqObj = deleteConfirm.req;
+    if (!reqObj) return;
+    setDeleteConfirm((prev) => ({ ...prev, loading: true }));
     try {
-      await deleteDoc(doc(db, "solicitudes_contacto", id));
-      setRequests(requests.filter((r) => r.id !== id));
+      await deleteDoc(doc(db, "solicitudes_contacto", reqObj.id));
+      setRequests(requests.filter((r) => r.id !== reqObj.id));
+      setDeleteConfirm({ isOpen: false, req: null, loading: false });
+      showTempFeedback("success", "Solicitud eliminada.");
     } catch (err) {
       console.error("Error deleting contact request:", err);
-      alert("Error al eliminar.");
+      showTempFeedback("error", "Error al eliminar la solicitud.");
+      setDeleteConfirm((prev) => ({ ...prev, loading: false }));
     }
   };
 
@@ -91,6 +113,25 @@ export default function PrayerRequestsManager() {
           </p>
         </div>
       </div>
+
+      {feedback.text && (
+        <div
+          className={`mb-5 px-4 py-3 rounded-xl text-sm font-medium border flex items-center justify-between ${
+            feedback.type === "error"
+              ? "bg-red-50 text-red-700 border-red-200"
+              : "bg-[#F1F5FA] text-[#1B2A47] border-[#2A5FA0]/25"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback({ type: "", text: "" })}
+            className="text-slate-400 hover:text-slate-700"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
         <div className="relative flex-1 max-w-md">
@@ -165,7 +206,7 @@ export default function PrayerRequestsManager() {
                     </button>
                   )}
                 </div>
-                <button onClick={() => handleDelete(req.id)} aria-label={`Eliminar solicitud de ${req.nombre}`} className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100">
+                <button onClick={() => handleDelete(req)} aria-label={`Eliminar solicitud de ${req.nombre}`} className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -174,6 +215,17 @@ export default function PrayerRequestsManager() {
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, req: null, loading: false })}
+        onConfirm={executeDelete}
+        loading={deleteConfirm.loading}
+        variant="danger"
+        title="Eliminar solicitud de contacto"
+        message={`¿Estás seguro de que deseas eliminar la solicitud de "${deleteConfirm.req?.nombre || ""}"?`}
+        confirmLabel="Eliminar"
+      />
     </div>
   );
 }

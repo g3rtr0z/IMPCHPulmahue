@@ -14,6 +14,8 @@ import { storage, db } from '../../firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useAuth } from '../../context/AuthContext';
 import { ChevronRight, Upload, X, Newspaper, Calendar, ArrowRight } from 'lucide-react';
+import FormModal from '../shared/FormModal';
+import ConfirmModal from '../shared/ConfirmModal';
 
 export default function News() {
   const { isComms } = useAuth();
@@ -29,7 +31,20 @@ export default function News() {
     contenido: '',
     autor: 'Comunicaciones',
   });
+  const [modalError, setModalError] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    isOpen: false,
+    item: null,
+    loading: false,
+  });
   const navigate = useNavigate();
+
+  const isDirty =
+    showForm &&
+    (Boolean(newPost.titulo.trim()) ||
+      Boolean(newPost.resumen.trim()) ||
+      Boolean(newPost.contenido.trim()) ||
+      Boolean(imageFile));
 
   useEffect(() => {
     const q = query(collection(db, 'noticias'), orderBy('createdAt', 'desc'));
@@ -61,15 +76,15 @@ export default function News() {
     }
   };
 
-  const handleCreate = async (e) => {
-    e.preventDefault();
+  const handleCreate = async () => {
     if (!isComms) return;
-    if (!newPost.titulo || !newPost.resumen || !imageFile) {
-      alert('Por favor completa todos los campos y selecciona una imagen.');
+    if (!newPost.titulo.trim() || !newPost.resumen.trim() || !imageFile) {
+      setModalError('Por favor completa todos los campos y selecciona una imagen.');
       return;
     }
 
     setIsUploading(true);
+    setModalError('');
 
     try {
       const storageRef = ref(storage, `noticias/${Date.now()}_${imageFile.name}`);
@@ -90,20 +105,27 @@ export default function News() {
       setImagePreview(null);
       setShowForm(false);
     } catch (error) {
-      alert('Error al guardar noticia: ' + error.message);
+      setModalError('Error al guardar noticia: ' + error.message);
     } finally {
       setIsUploading(false);
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = (item) => {
     if (!isComms) return;
-    if (window.confirm('¿Estás seguro de eliminar esta noticia?')) {
-      try {
-        await deleteDoc(doc(db, 'noticias', id));
-      } catch (error) {
-        alert('Error al eliminar noticia: ' + error.message);
-      }
+    setDeleteConfirm({ isOpen: true, item, loading: false });
+  };
+
+  const executeDelete = async () => {
+    const item = deleteConfirm.item;
+    if (!item) return;
+    setDeleteConfirm((prev) => ({ ...prev, loading: true }));
+    try {
+      await deleteDoc(doc(db, 'noticias', item.id));
+      setDeleteConfirm({ isOpen: false, item: null, loading: false });
+    } catch (error) {
+      console.error('Error al eliminar noticia:', error);
+      setDeleteConfirm((prev) => ({ ...prev, loading: false }));
     }
   };
 
@@ -132,10 +154,13 @@ export default function News() {
             {isComms && (
               <button
                 type="button"
-                onClick={() => setShowForm(!showForm)}
+                onClick={() => {
+                  setModalError('');
+                  setShowForm(true);
+                }}
                 className="text-xs sm:text-sm font-semibold px-5 py-2.5 bg-[#2A5FA0] text-white hover:bg-[#1B2A47] transition-colors rounded-xl"
               >
-                {showForm ? 'Cancelar' : 'Nueva Noticia'}
+                Nueva Noticia
               </button>
             )}
 
@@ -149,114 +174,6 @@ export default function News() {
             </button>
           </div>
         </div>
-
-        {/* Formulario de Publicación (Solo Comunicaciones) */}
-        {isComms && showForm && (
-          <div className="mb-12 p-6 sm:p-8 bg-white border border-slate-200/90 rounded-2xl shadow-sm">
-            <h3 className="text-lg font-bold mb-5 text-[#1B2A47]">
-              Redactar Comunicado o Noticia
-            </h3>
-            <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="md:col-span-2">
-                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
-                  Título de la Noticia
-                </label>
-                <input
-                  type="text"
-                  value={newPost.titulo}
-                  onChange={(e) => setNewPost({ ...newPost, titulo: e.target.value })}
-                  className="w-full px-4 py-3 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] focus:ring-2 focus:ring-[#2A5FA0]/15 rounded-xl bg-white text-sm"
-                  required
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
-                  Breve Resumen
-                </label>
-                <input
-                  type="text"
-                  value={newPost.resumen}
-                  onChange={(e) => setNewPost({ ...newPost, resumen: e.target.value })}
-                  className="w-full px-4 py-3 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] focus:ring-2 focus:ring-[#2A5FA0]/15 rounded-xl bg-white text-sm"
-                  required
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
-                  Contenido del Artículo
-                </label>
-                <textarea
-                  value={newPost.contenido}
-                  onChange={(e) => setNewPost({ ...newPost, contenido: e.target.value })}
-                  className="w-full px-4 py-3 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] focus:ring-2 focus:ring-[#2A5FA0]/15 rounded-xl bg-white text-sm min-h-[150px]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
-                  Imagen Portada
-                </label>
-                <input
-                  type="file"
-                  id="img-upload"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-                <label
-                  htmlFor="img-upload"
-                  className="flex items-center justify-center gap-2 w-full px-4 py-3 border border-dashed border-slate-300 hover:border-[#2A5FA0] rounded-xl bg-[#F8FAFC] cursor-pointer transition-colors"
-                >
-                  <Upload className="w-4 h-4 text-slate-500" />
-                  <span className="text-xs font-medium text-slate-600 truncate">
-                    {imageFile ? imageFile.name : 'Seleccionar imagen'}
-                  </span>
-                </label>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
-                  Autor / Departamento
-                </label>
-                <input
-                  type="text"
-                  value={newPost.autor}
-                  onChange={(e) => setNewPost({ ...newPost, autor: e.target.value })}
-                  className="w-full px-4 py-3 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] focus:ring-2 focus:ring-[#2A5FA0]/15 rounded-xl bg-white text-sm"
-                />
-              </div>
-
-              {imagePreview && (
-                <div className="md:col-span-2">
-                  <div className="relative w-36 h-24 rounded-xl overflow-hidden border border-slate-200">
-                    <img src={imagePreview} alt="Vista previa" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setImageFile(null);
-                        setImagePreview(null);
-                      }}
-                      className="absolute top-1.5 right-1.5 bg-white p-1 rounded-full border border-slate-200 text-slate-700 shadow-xs"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="md:col-span-2 flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={isUploading}
-                  className="w-full sm:w-auto bg-[#1B2A47] text-white px-7 py-3 text-sm font-semibold hover:bg-[#2A5FA0] transition-colors rounded-xl disabled:opacity-50"
-                >
-                  {isUploading ? 'Publicando...' : 'Publicar Noticia'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
 
         {/* Tarjetas de Noticias en Estándar Flexbox */}
         {isLoading ? (
@@ -279,7 +196,7 @@ export default function News() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleDelete(item.id);
+                          handleDelete(item);
                         }}
                         className="absolute top-3 right-3 z-20 w-8 h-8 flex items-center justify-center bg-white/95 rounded-full text-slate-600 hover:text-[#1B2A47] border border-slate-200 shadow-xs"
                         aria-label="Eliminar noticia"
@@ -336,6 +253,130 @@ export default function News() {
           </div>
         )}
       </div>
+
+      {/* Popup para Nueva Noticia (Solo Comunicaciones) */}
+      {isComms && (
+        <>
+          <FormModal
+            isOpen={showForm}
+            onClose={() => {
+              setShowForm(false);
+              setModalError('');
+            }}
+            onSubmit={handleCreate}
+            title="Redactar Comunicado o Noticia"
+            description="Publica una noticia oficial en la sección de actualidad congregacional."
+            icon={<Newspaper className="w-4 h-4 text-white" />}
+            size="lg"
+            isDirty={isDirty}
+            submitting={isUploading}
+            error={modalError}
+            submitLabel="Publicar noticia"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                  Título de la Noticia <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newPost.titulo}
+                  onChange={(e) => setNewPost({ ...newPost, titulo: e.target.value })}
+                  className="w-full px-4 py-2.5 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] rounded-xl bg-[#F8FAFC] focus:bg-white text-sm"
+                  required
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                  Breve Resumen <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={newPost.resumen}
+                  onChange={(e) => setNewPost({ ...newPost, resumen: e.target.value })}
+                  className="w-full px-4 py-2.5 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] rounded-xl bg-[#F8FAFC] focus:bg-white text-sm"
+                  required
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                  Contenido del Artículo <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  value={newPost.contenido}
+                  onChange={(e) => setNewPost({ ...newPost, contenido: e.target.value })}
+                  className="w-full px-4 py-2.5 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] rounded-xl bg-[#F8FAFC] focus:bg-white text-sm min-h-[130px]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                  Imagen Portada <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="file"
+                  id="img-upload-news-modal"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="img-upload-news-modal"
+                  className="flex items-center justify-center gap-2 w-full px-4 py-2.5 border border-dashed border-slate-300 hover:border-[#2A5FA0] rounded-xl bg-[#F8FAFC] cursor-pointer transition-colors"
+                >
+                  <Upload className="w-4 h-4 text-slate-500" />
+                  <span className="text-xs font-medium text-slate-600 truncate">
+                    {imageFile ? imageFile.name : 'Seleccionar imagen'}
+                  </span>
+                </label>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                  Autor / Departamento
+                </label>
+                <input
+                  type="text"
+                  value={newPost.autor}
+                  onChange={(e) => setNewPost({ ...newPost, autor: e.target.value })}
+                  className="w-full px-4 py-2.5 border border-slate-200 focus:outline-none focus:border-[#2A5FA0] rounded-xl bg-[#F8FAFC] focus:bg-white text-sm"
+                />
+              </div>
+
+              {imagePreview && (
+                <div className="md:col-span-2">
+                  <div className="relative w-36 h-24 rounded-xl overflow-hidden border border-slate-200">
+                    <img src={imagePreview} alt="Vista previa" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImageFile(null);
+                        setImagePreview(null);
+                      }}
+                      className="absolute top-1.5 right-1.5 bg-white p-1 rounded-full border border-slate-200 text-slate-700 shadow-xs"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </FormModal>
+
+          <ConfirmModal
+            isOpen={deleteConfirm.isOpen}
+            onClose={() => setDeleteConfirm({ isOpen: false, item: null, loading: false })}
+            onConfirm={executeDelete}
+            loading={deleteConfirm.loading}
+            variant="danger"
+            title="Eliminar noticia"
+            message={`¿Estás seguro de que deseas eliminar la noticia "${deleteConfirm.item?.titulo || ''}"?`}
+            confirmLabel="Eliminar noticia"
+          />
+        </>
+      )}
     </section>
   );
 }

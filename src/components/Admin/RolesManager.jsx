@@ -9,6 +9,8 @@ import {
 import { db } from "../../firebase";
 import { Plus, Edit2, Trash2, Check, X, Shield, Lock } from "lucide-react";
 import { permissionLabels, CHOIR_DEFAULT_PERMISSIONS } from "../../hooks/useRoleInfo";
+import FormModal from "../shared/FormModal";
+import ConfirmModal from "../shared/ConfirmModal";
 
 const INITIAL_PERMISSIONS_STATE = {
   dashboard: false,
@@ -37,6 +39,25 @@ export default function RolesManager() {
   const [roleName, setRoleName] = useState("");
   const [permissions, setPermissions] = useState(INITIAL_PERMISSIONS_STATE);
   const [editingRoleId, setEditingRoleId] = useState(null);
+  const [initialSnapshot, setInitialSnapshot] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState("");
+  const [feedback, setFeedback] = useState({ type: "", text: "" });
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    isOpen: false,
+    role: null,
+    loading: false,
+  });
+
+  const isFormDirty =
+    showModal &&
+    initialSnapshot !== "" &&
+    JSON.stringify({ roleName, permissions }) !== initialSnapshot;
+
+  const showTempFeedback = (type, text) => {
+    setFeedback({ type, text });
+    setTimeout(() => setFeedback({ type: "", text: "" }), 4000);
+  };
 
   const fetchRoles = async () => {
     try {
@@ -97,43 +118,60 @@ export default function RolesManager() {
     fetchRoles();
   }, []);
 
-  const handleSaveRole = async (e) => {
-    e.preventDefault();
+  const handleSaveRole = async () => {
+    if (!roleName.trim()) {
+      setModalError("Ingrese un nombre para el rol.");
+      return;
+    }
 
-    // Map permissions state to array
     const permsArray = Object.keys(permissions).filter(
       (key) => permissions[key],
     );
 
-    const roleId = editingRoleId || roleName.toLowerCase().replace(/\s+/g, "_");
+    const roleId =
+      editingRoleId || roleName.trim().toLowerCase().replace(/\s+/g, "_");
 
+    setSaving(true);
+    setModalError("");
     try {
       await setDoc(doc(db, "roles", roleId), {
-        nombre: roleName,
+        nombre: roleName.trim(),
         permisos: permsArray,
       });
       setShowModal(false);
       resetForm();
+      showTempFeedback(
+        "success",
+        editingRoleId
+          ? "Rol actualizado correctamente."
+          : "Nuevo rol creado correctamente.",
+      );
       fetchRoles();
     } catch (err) {
       console.error("Error saving role:", err);
-      alert("No se pudo guardar el rol.");
+      setModalError("No se pudo guardar el rol. Intente nuevamente.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDeleteRole = async (roleId) => {
-    if (
-      !window.confirm(
-        "¿Estás seguro de que quieres eliminar este rol del sistema?",
-      )
-    )
-      return;
+  const handleDeleteRole = (roleObj) => {
+    setDeleteConfirm({ isOpen: true, role: roleObj, loading: false });
+  };
+
+  const executeDeleteRole = async () => {
+    const roleObj = deleteConfirm.role;
+    if (!roleObj) return;
+    setDeleteConfirm((prev) => ({ ...prev, loading: true }));
     try {
-      await deleteDoc(doc(db, "roles", roleId));
+      await deleteDoc(doc(db, "roles", roleObj.id));
+      setDeleteConfirm({ isOpen: false, role: null, loading: false });
+      showTempFeedback("success", "Rol eliminado del sistema.");
       fetchRoles();
     } catch (err) {
       console.error("Error deleting role:", err);
-      alert("No se pudo eliminar el rol.");
+      showTempFeedback("error", "No se pudo eliminar el rol.");
+      setDeleteConfirm((prev) => ({ ...prev, loading: false }));
     }
   };
 
@@ -141,6 +179,10 @@ export default function RolesManager() {
     setRoleName("");
     setPermissions(INITIAL_PERMISSIONS_STATE);
     setEditingRoleId(null);
+    setModalError("");
+    setInitialSnapshot(
+      JSON.stringify({ roleName: "", permissions: INITIAL_PERMISSIONS_STATE }),
+    );
   };
 
   const editRole = (role) => {
@@ -153,6 +195,10 @@ export default function RolesManager() {
       nextPerms[key] = rolePerms.includes(key);
     });
     setPermissions(nextPerms);
+    setModalError("");
+    setInitialSnapshot(
+      JSON.stringify({ roleName: role.nombre, permissions: nextPerms }),
+    );
     setShowModal(true);
   };
 
@@ -179,6 +225,25 @@ export default function RolesManager() {
           Nuevo Rol
         </button>
       </div>
+
+      {feedback.text && (
+        <div
+          className={`mb-5 px-4 py-3 rounded-xl text-sm font-medium border flex items-center justify-between ${
+            feedback.type === "error"
+              ? "bg-red-50 text-red-700 border-red-200"
+              : "bg-[#F1F5FA] text-[#1B2A47] border-[#2A5FA0]/25"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback({ type: "", text: "" })}
+            className="text-slate-400 hover:text-slate-700"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex justify-center items-center py-20">
@@ -209,7 +274,7 @@ export default function RolesManager() {
                   </button>
                   {role.id !== "admin" && (
                     <button
-                      onClick={() => handleDeleteRole(role.id)}
+                      onClick={() => handleDeleteRole(role)}
                       className="p-1.5 text-slate-400 hover:text-red-600 bg-white rounded-lg shadow-sm ring-1 ring-slate-200"
                       aria-label={`Eliminar rol ${role.nombre}`}
                     >
@@ -249,234 +314,226 @@ export default function RolesManager() {
       )}
 
       {/* Modal for Creating/Editing Role */}
-      {showModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6 md:p-8 shadow-2xl relative">
-            <button
-              onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-slate-50 transition-colors"
-              aria-label="Cerrar formulario"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      <FormModal
+        isOpen={showModal}
+        onClose={() => {
+          setShowModal(false);
+          resetForm();
+        }}
+        onSubmit={handleSaveRole}
+        title={editingRoleId ? "Editar Rol" : "Crear Nuevo Rol"}
+        description="Defina el nombre del rol y seleccione los permisos de acceso habilitados."
+        icon={<Shield className="w-4 h-4 text-white" />}
+        size="md"
+        isDirty={isFormDirty}
+        submitting={saving}
+        error={modalError}
+        submitLabel={editingRoleId ? "Guardar cambios" : "Crear rol"}
+      >
+        <div>
+          <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+            Nombre del Rol <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            autoFocus
+            value={roleName}
+            onChange={(e) => setRoleName(e.target.value)}
+            className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#2A5FA0] transition-all bg-[#F8FAFC] focus:bg-white"
+            placeholder="Ej. Jefe de Coro"
+          />
+        </div>
 
-            <h3 className="text-2xl font-serif font-bold text-slate-900 mb-6 flex items-center gap-3">
-              <Shield className="w-6 h-6 text-primary" />
-              {editingRoleId ? "Editar Rol" : "Crear Nuevo Rol"}
-            </h3>
-
-            <form onSubmit={handleSaveRole} className="space-y-6">
-              <div>
-                <label className="block text-sm font-semibold mb-2 text-slate-700">
-                  Nombre del Rol
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={roleName}
-                  onChange={(e) => setRoleName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-slate-50/50 disabled:bg-slate-100 disabled:text-slate-400"
-                  placeholder="Ej. Administrador"
-                />
+        <div>
+          <label className="block text-xs font-semibold mb-2 text-[#1B2A47]">
+            Asignar Permisos
+          </label>
+          <div className="space-y-3 bg-[#F8FAFC] p-4 rounded-xl border border-slate-200">
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.dashboard}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    dashboard: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Ver Resumen Ministerial (Estadísticas)
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.viewMembers}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    viewMembers: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Visualizar Directorio de Miembros
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.createEvents}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    createEvents: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Publicar y Editar Noticias
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.peticiones}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    peticiones: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Gestionar Solicitudes de Ingreso
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.redes}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    redes: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Gestionar Redes Sociales
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.horarios}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    horarios: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Gestionar Horarios de Servicios
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.calendario}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    calendario: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Administrar Calendario Ministerial
+              </span>
+            </label>
+            <div className="pt-2 border-t border-slate-200/80">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Módulo Coro Instrumental
+              </p>
+              <div className="space-y-2.5">
+                {CHOIR_DEFAULT_PERMISSIONS.map((permKey) => (
+                  <label key={permKey} className="flex items-center gap-3 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(permissions[permKey])}
+                      onChange={(e) =>
+                        setPermissions({
+                          ...permissions,
+                          [permKey]: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+                    />
+                    <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                      {permissionLabels[permKey]}
+                    </span>
+                  </label>
+                ))}
               </div>
-
-              <div>
-                <label className="block text-sm font-semibold mb-3 text-slate-700">
-                  Asignar Permisos
-                </label>
-                <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.dashboard}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          dashboard: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Ver Resumen Ministerial (Estadísticas)
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.viewMembers}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          viewMembers: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Visualizar Directorio de Miembros
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.createEvents}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          createEvents: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Publicar y Editar Noticias
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.peticiones}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          peticiones: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Gestionar Solicitudes de Ingreso
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.redes}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          redes: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Gestionar Redes Sociales
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.horarios}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          horarios: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Gestionar Horarios de Servicios
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.calendario}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          calendario: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Administrar Calendario Ministerial
-                    </span>
-                  </label>
-                  <div className="pt-2 border-t border-slate-200/80">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                      Módulo Coro Instrumental
-                    </p>
-                    <div className="space-y-2.5">
-                      {CHOIR_DEFAULT_PERMISSIONS.map((permKey) => (
-                        <label key={permKey} className="flex items-center gap-3 cursor-pointer group">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(permissions[permKey])}
-                            onChange={(e) =>
-                              setPermissions({
-                                ...permissions,
-                                [permKey]: e.target.checked,
-                              })
-                            }
-                            className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                          />
-                          <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                            {permissionLabels[permKey]}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.editUsers}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          editUsers: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Modificar Accesos de Usuarios
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={permissions.manageSystem}
-                      onChange={(e) =>
-                        setPermissions({
-                          ...permissions,
-                          manageSystem: e.target.checked,
-                        })
-                      }
-                      className="w-5 h-5 text-primary border-slate-300 rounded focus:ring-primary/30"
-                    />
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
-                      Gestionar Roles y Permisos (Control Total)
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="pt-4 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors shadow-sm"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2"
-                >
-                  <Check className="w-5 h-5" />
-                  Guardar Cambios
-                </button>
-              </div>
-            </form>
+            </div>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.editUsers}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    editUsers: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Modificar Accesos de Usuarios
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={permissions.manageSystem}
+                onChange={(e) =>
+                  setPermissions({
+                    ...permissions,
+                    manageSystem: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-[#1B2A47] border-slate-300 rounded"
+              />
+              <span className="text-sm font-medium text-slate-700 group-hover:text-[#1B2A47]">
+                Gestionar Roles y Permisos (Control Total)
+              </span>
+            </label>
           </div>
         </div>
-      )}
+      </FormModal>
+
+      {/* Confirmación para Eliminar Rol */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, role: null, loading: false })}
+        onConfirm={executeDeleteRole}
+        loading={deleteConfirm.loading}
+        variant="danger"
+        title="Eliminar rol del sistema"
+        message={`¿Estás seguro de que deseas eliminar el rol "${deleteConfirm.role?.nombre || ""}"? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar rol"
+      />
     </div>
   );
 }

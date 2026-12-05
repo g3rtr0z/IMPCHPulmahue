@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Plus, Edit2, MapPin, Calendar as CalendarIcon, Clock, Building2, Map, X, CheckCircle2, Trash2 } from "lucide-react";
+import { Plus, Edit2, MapPin, Calendar as CalendarIcon, Clock, Building2, Map, X, Trash2 } from "lucide-react";
 import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp, query, orderBy } from "firebase/firestore";
 import { db } from "../../firebase";
+import FormModal from "../shared/FormModal";
+import ConfirmModal from "../shared/ConfirmModal";
 
 export default function CalendarManager() {
     const [eventos, setEventos] = useState([]);
@@ -18,9 +20,23 @@ export default function CalendarManager() {
         type: "local",
     });
 
+    const [initialSnapshot, setInitialSnapshot] = useState("");
     const [formLoading, setFormLoading] = useState(false);
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const [feedback, setFeedback] = useState({ type: "", text: "" });
+    const [deleteConfirm, setDeleteConfirm] = useState({
+        isOpen: false,
+        evento: null,
+        loading: false,
+    });
+
+    const isFormDirty =
+        showModal && initialSnapshot !== "" && JSON.stringify(formData) !== initialSnapshot;
+
+    const showTempFeedback = (type, text) => {
+        setFeedback({ type, text });
+        setTimeout(() => setFeedback({ type: "", text: "" }), 4000);
+    };
 
     const fetchEventos = async () => {
         try {
@@ -53,34 +69,34 @@ export default function CalendarManager() {
 
     const handleOpenModal = (evento = null) => {
         setError("");
-        setSuccess("");
+        let nextData;
         if (evento) {
             setEditingId(evento.id);
-            setFormData({
+            nextData = {
                 title: evento.title || "",
                 date: evento.date || "",
                 time: evento.time || "",
                 location: evento.location || "",
                 type: evento.type || "local",
-            });
+            };
         } else {
             setEditingId(null);
-            setFormData({
+            nextData = {
                 title: "",
                 date: new Date().toISOString().split("T")[0],
                 time: "19:00",
                 location: "",
                 type: "local",
-            });
+            };
         }
+        setFormData(nextData);
+        setInitialSnapshot(JSON.stringify(nextData));
         setShowModal(true);
     };
 
-    const handleSaveEvento = async (e) => {
-        e.preventDefault();
+    const handleSaveEvento = async () => {
         setFormLoading(true);
         setError("");
-        setSuccess("");
 
         try {
             const eventoRef = editingId
@@ -93,29 +109,37 @@ export default function CalendarManager() {
                 ...(editingId ? {} : { createdAt: serverTimestamp() }),
             }, { merge: true });
 
-            setSuccess("Evento guardado exitosamente.");
-            setTimeout(() => {
-                setShowModal(false);
-                fetchEventos();
-            }, 1000);
+            setShowModal(false);
+            showTempFeedback(
+                "success",
+                editingId ? "Evento actualizado correctamente." : "Evento creado exitosamente."
+            );
+            fetchEventos();
         } catch (err) {
             console.error("Error saving evento:", err);
-            setError("No se pudo guardar el evento.");
+            setError("No se pudo guardar el evento. Intente nuevamente.");
         } finally {
             setFormLoading(false);
         }
     };
 
-    const handleDeleteEvento = async (id) => {
-        if (!window.confirm("¿Está seguro de eliminar este evento? Esta acción no se puede deshacer.")) {
-            return;
-        }
+    const handleDeleteEvento = (evento) => {
+        setDeleteConfirm({ isOpen: true, evento, loading: false });
+    };
+
+    const executeDeleteEvento = async () => {
+        const evento = deleteConfirm.evento;
+        if (!evento) return;
+        setDeleteConfirm((prev) => ({ ...prev, loading: true }));
         try {
-            await deleteDoc(doc(db, "eventos", id));
+            await deleteDoc(doc(db, "eventos", evento.id));
+            setDeleteConfirm({ isOpen: false, evento: null, loading: false });
+            showTempFeedback("success", "Evento eliminado del calendario.");
             fetchEventos();
         } catch (err) {
             console.error("Error deleting evento:", err);
-            alert("No se pudo eliminar el evento.");
+            showTempFeedback("error", "No se pudo eliminar el evento.");
+            setDeleteConfirm((prev) => ({ ...prev, loading: false }));
         }
     };
 
@@ -144,6 +168,25 @@ export default function CalendarManager() {
                     </button>
                 </div>
             </div>
+
+            {feedback.text && (
+                <div
+                    className={`px-4 py-3 rounded-xl text-sm font-medium border flex items-center justify-between ${
+                        feedback.type === "error"
+                            ? "bg-red-50 text-red-700 border-red-200"
+                            : "bg-[#F1F5FA] text-[#1B2A47] border-[#2A5FA0]/25"
+                    }`}
+                >
+                    <span>{feedback.text}</span>
+                    <button
+                        type="button"
+                        onClick={() => setFeedback({ type: "", text: "" })}
+                        className="text-slate-400 hover:text-slate-700"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
 
             {loading ? (
                 <div className="flex justify-center items-center py-20 bg-white rounded-2xl border border-slate-200 shadow-sm">
@@ -183,7 +226,7 @@ export default function CalendarManager() {
                                             <Edit2 className="w-4 h-4" />
                                         </button>
                                         <button
-                                            onClick={() => handleDeleteEvento(ev.id)}
+                                            onClick={() => handleDeleteEvento(ev)}
                                             className="text-slate-400 hover:text-red-500 p-2 bg-white rounded-lg shadow-sm border border-slate-200"
                                             title="Eliminar evento"
                                             aria-label={`Eliminar ${ev.title}`}
@@ -233,7 +276,7 @@ export default function CalendarManager() {
                                             <Edit2 className="w-4 h-4" />
                                         </button>
                                         <button
-                                            onClick={() => handleDeleteEvento(ev.id)}
+                                            onClick={() => handleDeleteEvento(ev)}
                                             className="text-slate-400 hover:text-red-500 p-2 bg-white rounded-lg shadow-sm border border-slate-200"
                                             title="Eliminar evento"
                                             aria-label={`Eliminar ${ev.title}`}
@@ -254,124 +297,101 @@ export default function CalendarManager() {
             )}
 
             {/* Form Modal */}
-            {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-8 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-                    <div className="bg-white rounded-2xl w-full max-w-xl p-6 md:p-8 shadow-2xl relative my-auto">
-                        <button
-                            onClick={() => setShowModal(false)}
-                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-slate-50 transition-colors"
-                            aria-label="Cerrar formulario"
-                        >
-                            <X className="w-5 h-5" />
-                        </button>
+            <FormModal
+                isOpen={showModal}
+                onClose={() => setShowModal(false)}
+                onSubmit={handleSaveEvento}
+                title={editingId ? "Editar Evento" : "Crear Nuevo Evento"}
+                description="Registre los datos de la actividad local o sectorial en el calendario ministerial."
+                icon={<CalendarIcon className="w-4 h-4 text-white" />}
+                size="md"
+                isDirty={isFormDirty}
+                submitting={formLoading}
+                error={error}
+                submitLabel={editingId ? "Guardar cambios" : "Guardar evento"}
+            >
+                <div>
+                    <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                        Título del Evento <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        required
+                        autoFocus
+                        value={formData.title}
+                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                        className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+                        placeholder="Ej. Servicio General Local"
+                    />
+                </div>
 
-                        <h3 className="text-2xl font-serif font-bold text-slate-900 mb-6 flex items-center gap-3">
-                            <CalendarIcon className="w-6 h-6 text-primary" />
-                            {editingId ? "Editar Evento" : "Crear Nuevo Evento"}
-                        </h3>
-
-                        {error && (
-                            <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-xl border border-red-100">
-                                {error}
-                            </div>
-                        )}
-                        {success && (
-                            <div className="mb-4 p-3 bg-green-50 text-green-700 text-sm rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle2 className="w-5 h-5" /> {success}
-                            </div>
-                        )}
-
-                        <form onSubmit={handleSaveEvento} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-semibold mb-1 text-slate-700">
-                                    Título del Evento *
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={formData.title}
-                                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                                    placeholder="Ej. Servicio General Local"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-semibold mb-1 text-slate-700">
-                                        Fecha *
-                                    </label>
-                                    <input
-                                        type="date"
-                                        required
-                                        value={formData.date}
-                                        onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-semibold mb-1 text-slate-700">
-                                        Hora *
-                                    </label>
-                                    <input
-                                        type="time"
-                                        required
-                                        value={formData.time}
-                                        onChange={(e) => setFormData({ ...formData, time: e.target.value })}
-                                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-semibold mb-1 text-slate-700">
-                                    Ubicación (Templo / Lugar) *
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={formData.location}
-                                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                                    placeholder="Ej. Templo Central"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-semibold mb-1 text-slate-700">
-                                    Tipo de Evento *
-                                </label>
-                                <select
-                                    value={formData.type}
-                                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-slate-50 focus:bg-white transition-all"
-                                >
-                                    <option value="local">Iglesia Local</option>
-                                    <option value="sectorial">Iglesia Sectorial</option>
-                                </select>
-                            </div>
-
-                            <div className="pt-6 flex gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowModal(false)}
-                                    disabled={formLoading}
-                                    className="flex-1 py-3 text-slate-600 font-semibold bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-sm disabled:opacity-50"
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={formLoading}
-                                    className="flex-1 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
-                                >
-                                    {formLoading ? "Guardando..." : "Guardar Evento"}
-                                </button>
-                            </div>
-                        </form>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                            Fecha <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            required
+                            value={formData.date}
+                            onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                            className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                            Hora <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="time"
+                            required
+                            value={formData.time}
+                            onChange={(e) => setFormData({ ...formData, time: e.target.value })}
+                            className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+                        />
                     </div>
                 </div>
-            )}
+
+                <div>
+                    <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                        Ubicación (Templo / Lugar) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        required
+                        value={formData.location}
+                        onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                        className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+                        placeholder="Ej. Templo Central"
+                    />
+                </div>
+
+                <div>
+                    <label className="block text-xs font-semibold mb-1.5 text-[#1B2A47]">
+                        Tipo de Evento <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                        value={formData.type}
+                        onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                        className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-[#2A5FA0] outline-none bg-[#F8FAFC] focus:bg-white transition-all"
+                    >
+                        <option value="local">Iglesia Local</option>
+                        <option value="sectorial">Iglesia Sectorial</option>
+                    </select>
+                </div>
+            </FormModal>
+
+            {/* Confirmación para Eliminar Evento */}
+            <ConfirmModal
+                isOpen={deleteConfirm.isOpen}
+                onClose={() => setDeleteConfirm({ isOpen: false, evento: null, loading: false })}
+                onConfirm={executeDeleteEvento}
+                loading={deleteConfirm.loading}
+                variant="danger"
+                title="Eliminar evento"
+                message={`¿Estás seguro de que deseas eliminar el evento "${deleteConfirm.evento?.title || ""}"? Esta acción no se puede deshacer.`}
+                confirmLabel="Eliminar evento"
+            />
         </div>
     );
 }
